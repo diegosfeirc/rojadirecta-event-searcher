@@ -24,7 +24,7 @@ This repository is a pnpm monorepo.
 
 ### Requirements
 - Node.js 26 (`nvm use` reads `.nvmrc`)
-- pnpm 12 (the exact version is pinned in `packageManager`)
+- pnpm 12, [installed separately](https://pnpm.io/installation) because Node.js 26 does not include Corepack. pnpm switches to the exact version pinned in `packageManager`.
 
 ### Commands
 Run them from the repository root:
