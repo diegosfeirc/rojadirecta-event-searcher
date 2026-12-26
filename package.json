@@ -1,19 +1,15 @@
 {
-  "name": "rojadirecta-event-searcher",
+  "name": "event-searcher",
   "version": "1.0.0",
+  "private": true,
   "description": "A scraper to quickly and efficiently search for sports event streams on Rojadirecta, using filters for video quality, playback, and language, avoiding annoying ads.",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "dependencies": {
-    "puppeteer": "^23.10.3"
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": "26.x"
   },
-  "devDependencies": {
-    "@types/puppeteer": "^7.0.4",
-    "typescript": "^5.7.2"
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev": "pnpm --filter @event-searcher/core build && pnpm -r --parallel run dev"
   }
 }
