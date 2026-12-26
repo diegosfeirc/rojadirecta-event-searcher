@@ -197,6 +197,19 @@ importers:
 
   .: {}
 
+  apps/worker:
+    dependencies:
+      '@event-searcher/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages/core:
     dependencies:
       puppeteer:
