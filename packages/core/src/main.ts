@@ -1,6 +1,6 @@
-import puppeteer, { Browser } from "puppeteer";
-import { initializeBrowser } from "./utils/browserUtils";
-import { searchAndFindVideo } from "./services/eventService";
+import type { Browser } from "puppeteer";
+import { initializeBrowser } from "./utils/browserUtils.ts";
+import { searchAndFindVideo } from "./services/eventService.ts";
 
 const config = {
     eventToSearch: "Albany - Syracuse",

@@ -1,4 +1,4 @@
-import { Browser, ElementHandle, Page } from "puppeteer";
+import type { Browser, ElementHandle, Page } from "puppeteer";
 
 /**
  * Attempts to find a video matching the minimum quality.

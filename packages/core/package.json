@@ -2,6 +2,18 @@
   "name": "@event-searcher/core",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "exports": {
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch --preserveWatchOutput",
+    "scrape": "node src/main.ts"
+  },
   "dependencies": {
     "puppeteer": "^23.10.3"
   },

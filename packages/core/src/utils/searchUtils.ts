@@ -1,5 +1,5 @@
 
-import { Page, ElementHandle } from "puppeteer";
+import type { Page, ElementHandle } from "puppeteer";
 
 /**
  * Searches for an event on the page.
