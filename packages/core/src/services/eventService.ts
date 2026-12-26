@@ -1,7 +1,7 @@
-import { Browser } from "puppeteer";
-import { launchRojadirectaPage } from "../utils/launcher";
-import { searchEventOnPage, getEventLinks } from "../utils/searchUtils";
-import { findVideoWithQuality } from "../utils/videoUtils";
+import type { Browser } from "puppeteer";
+import { launchRojadirectaPage } from "../utils/launcher.ts";
+import { searchEventOnPage, getEventLinks } from "../utils/searchUtils.ts";
+import { findVideoWithQuality } from "../utils/videoUtils.ts";
 
 /**
  * Handles the end-to-end process of searching for an event and finding a video.

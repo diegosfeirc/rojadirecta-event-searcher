@@ -18,3 +18,23 @@ Rojadirecta is a well-known website for providing links to live broadcasts of sp
 The Rojadirecta Event-Searcher is a scrapper that saves the user the time and hassle that comes with the process of searching for a quality live stream. This program quickly and efficiently searches for the desired sport event through quality, language and playback filters, avoiding ads and pop-ups.
 
 In this way, the user will be able to watch live broadcasts of their favorite sports events in a simple way, free of annoying ads and with no cost.
+
+## Development
+This repository is a pnpm monorepo.
+
+### Requirements
+- Node.js 26 (`nvm use` reads `.nvmrc`)
+- pnpm 12, [installed separately](https://pnpm.io/installation) because Node.js 26 does not include Corepack. pnpm switches to the exact version pinned in `packageManager`.
+
+### Commands
+Run them from the repository root:
+
+- `pnpm install` installs the dependencies of every workspace.
+- `pnpm build` builds core, the worker and the web app.
+- `pnpm dev` builds core, then runs the three workspaces in watch mode. The web app is served at http://localhost:3000.
+- `pnpm --filter @event-searcher/core scrape` runs the scraper once. It opens a visible browser window.
+
+### Layout
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through the `@event-searcher/core/browser` subpath.
+- `apps/worker`: Node process that will run the scraper in the background.
+- `apps/web`: Next.js web app.
