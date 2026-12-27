@@ -1,7 +1,6 @@
 import type { BrowserContext } from "playwright";
 import {
-  playVideo,
-  waitUntilClosed,
+  StreamPlayer,
   type PlaybackOptions,
   type PlaybackStart,
 } from "./playback/StreamPlayer.ts";
@@ -38,21 +37,9 @@ export const watchEvent = async (
     minimumQuality,
     searchOptions,
   );
-  // Listening starts before playback, so that a crash at any moment ends in an
-  // error instead of a wait for an event that has already fired.
-  const closed = waitUntilClosed(page);
-  try {
-    const playback = await Promise.race([
-      playVideo(page, video, { playTimeoutMs, fullscreenTimeoutMs }),
-      closed.then(() => undefined),
-    ]);
-    if (!playback) return;
-    onPlaying?.(playback);
-  } catch (error) {
-    // The user closed the tab while the video was starting: the session is over.
-    if (page.isClosed()) return;
-    await page.close();
-    throw error;
-  }
-  await closed;
+  const player = new StreamPlayer(page, video, {
+    playTimeoutMs,
+    fullscreenTimeoutMs,
+  });
+  await player.playUntilClosed(onPlaying);
 };
