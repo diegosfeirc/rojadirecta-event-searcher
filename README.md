@@ -1,5 +1,7 @@
 # Rojadirecta Event-Searcher (Work in Progress)
 
+[![CI](https://github.com/diegosfeirc/rojadirecta-event-searcher/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/diegosfeirc/rojadirecta-event-searcher/actions/workflows/ci.yml)
+
 A scraper to quickly and efficiently search for sports event streams on Rojadirecta, using filters for video quality, playback, and language, avoiding annoying ads.
 
 ## Introduction
@@ -44,9 +46,15 @@ Run them from the repository root:
 - `pnpm lint` runs ESLint with type-aware rules and fails on any warning. It builds core and generates the web route types first, so it works on a fresh clone.
 - `pnpm typecheck` runs `tsc --noEmit` in every workspace, after the same preparation as `pnpm lint`.
 - `pnpm format` formats the whole repository with Prettier.
-- `pnpm format:check` fails if any file is not formatted. Use it in CI.
+- `pnpm format:check` fails if any file is not formatted. CI runs it.
+- `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. Filter with `pnpm test --project @event-searcher/core`.
+- `pnpm test:watch` does the same in watch mode. Core is built only at startup, so restart it to test the worker against core changes.
 
 To keep `git blame` useful after the formatting commit, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. GitHub applies that file on its own.
+
+### Continuous integration
+
+The `CI` workflow runs on every pull request and on pushes to `main` and `development`. Its single `verify` job runs lint, format check, typecheck, tests and build. The ruleset in `.github/rulesets/protected-branches.json` makes `verify` required and allows only merge commits on those two branches. GitHub does not read that file on its own: after editing it, run `gh api -X PUT repos/diegosfeirc/rojadirecta-event-searcher/rulesets/<id> --input .github/rulesets/protected-branches.json`. `gh ruleset list` shows the id.
 
 ### Layout
 
