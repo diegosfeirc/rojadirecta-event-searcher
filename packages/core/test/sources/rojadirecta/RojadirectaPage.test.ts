@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import {
+  BrowserClosedError,
   EventNotFoundError,
   SourceUnavailableError,
 } from "../../../src/errors.ts";
@@ -94,4 +95,34 @@ test("rejects with SourceUnavailableError when the page has no events", async ({
 
   await expect(failure).rejects.toBeInstanceOf(SourceUnavailableError);
   await expect(failure).rejects.toMatchObject({ url: FRONT_PAGE });
+});
+
+test("rejects with BrowserClosedError when the tab is closed while the links are read", async ({
+  site,
+}) => {
+  const held = `${FRONT_PAGE}held`;
+  site.hold(held, "");
+  // Once loaded, the page blocks itself on a request that is never answered,
+  // so the reading cannot end before the tab is closed.
+  const frontPage = await openFrontPage(
+    site,
+    eventListPage(
+      [{ title: "Albany - Syracuse", links: ["http://a.test/1"] }],
+      `addEventListener("load", () => setTimeout(() => {
+        const request = new XMLHttpRequest();
+        request.open("GET", ${JSON.stringify(held)}, false);
+        request.send();
+      }));`,
+    ),
+  );
+  await site.whenRequested(held);
+  // Handled in the same statement, before the tab closes.
+  const failure = frontPage.findStreamUrls("Albany - Syracuse").then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+  await frontPage.close();
+
+  expect(await failure).toBeInstanceOf(BrowserClosedError);
 });
