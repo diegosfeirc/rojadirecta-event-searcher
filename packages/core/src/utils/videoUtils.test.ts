@@ -325,7 +325,8 @@ siteTest(
 
 siteTest("fails a link whose tab crashes during the attempt", async (site) => {
   site.serve(LINK_A, videoPage({ height: 480 }));
-  const outcome = settle(find(site, [LINK_A], { attemptTimeoutMs: 2_000 }));
+  // Linux takes about two seconds to report a crash: the limit must not win.
+  const outcome = settle(find(site, [LINK_A], { attemptTimeoutMs: 20_000 }));
   const tab = await loadedTab(site, LINK_A);
 
   const session = await site.context.newCDPSession(tab);
