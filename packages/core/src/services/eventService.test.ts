@@ -10,6 +10,7 @@ import {
 import {
   EventNotFoundError,
   SourceUnavailableError,
+  PlaybackError,
   StreamNotFoundError,
 } from "../errors.ts";
 import {
@@ -18,7 +19,7 @@ import {
   type FakeSite,
 } from "../testing/fakeSite.ts";
 import { eventListPage, htmlPage, videoPage } from "../testing/pages.ts";
-import { searchAndFindVideo } from "./eventService.ts";
+import { searchAndFindVideo, watchEvent } from "./eventService.ts";
 
 const FRONT_PAGE = "http://www.rojadirecta.eu/";
 const EVENT = "Albany - Syracuse";
@@ -115,5 +116,72 @@ test("rejects with StreamNotFoundError when no link has a suitable video", async
     minimumQuality: 720,
     attempts: [{ url: EVENT_STREAM }],
   });
+  expect(site.context.pages()).toEqual([]);
+});
+
+const serveEventWith = (streamPage: string) => {
+  site.serve(
+    FRONT_PAGE,
+    eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
+  );
+  site.serve(EVENT_STREAM, streamPage);
+};
+
+test("watchEvent keeps the tab open while the video plays and ends when it is closed", async () => {
+  serveEventWith(videoPage());
+  const playing = Promise.withResolvers<void>();
+  let finished = false;
+
+  const watching = watchEvent(site.context, EVENT, 720, {
+    attemptTimeoutMs: 800,
+    onPlaying: () => playing.resolve(),
+  }).then(() => {
+    finished = true;
+  });
+  await playing.promise;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  const [tab, ...others] = site.context.pages();
+  expect(others).toEqual([]);
+  expect(tab?.url()).toBe(EVENT_STREAM);
+  expect(finished).toBe(false);
+
+  await tab?.close();
+  await watching;
+  expect(finished).toBe(true);
+});
+
+test("watchEvent reports the progress and that the video is playing", async () => {
+  serveEventWith(videoPage());
+  const attempts: [number, number][] = [];
+  const playing: boolean[] = [];
+
+  const watching = watchEvent(site.context, EVENT, 720, {
+    attemptTimeoutMs: 800,
+    onAttempt: (index, total) => attempts.push([index, total]),
+    onPlaying: ({ fullscreen }) => playing.push(fullscreen),
+  });
+  await expect.poll(() => playing.length).toBe(1);
+  await site.context.pages()[0]?.close();
+  await watching;
+
+  expect(attempts).toEqual([[1, 1]]);
+  expect(playing).toEqual([expect.any(Boolean)]);
+});
+
+test("watchEvent closes the tab and rejects when the video does not start", async () => {
+  serveEventWith(
+    videoPage({
+      script:
+        "HTMLMediaElement.prototype.play = () => new Promise(() => undefined);",
+    }),
+  );
+
+  const failure = watchEvent(site.context, EVENT, 720, {
+    attemptTimeoutMs: 800,
+    playTimeoutMs: 200,
+  });
+
+  await expect(failure).rejects.toBeInstanceOf(PlaybackError);
   expect(site.context.pages()).toEqual([]);
 });

@@ -1,5 +1,6 @@
+import { ScraperError, StreamNotFoundError } from "./errors.ts";
+import { watchEvent } from "./services/eventService.ts";
 import { initializeBrowser } from "./utils/browserUtils.ts";
-import { searchAndFindVideo } from "./services/eventService.ts";
 
 const config = {
   eventToSearch: "Albany - Syracuse",
@@ -7,21 +8,43 @@ const config = {
   headless: false,
 };
 
-const browser = await initializeBrowser(config.headless);
-try {
-  const context = await browser.newContext({ viewport: null });
-  const { video } = await searchAndFindVideo(
-    context,
-    config.eventToSearch,
-    config.minimumVideoQuality,
-  );
+const run = async () => {
+  const browser = await initializeBrowser(config.headless);
+  try {
+    // No fixed viewport, so the video follows the size of the window.
+    const context = await browser.newContext({ viewport: null });
+    await watchEvent(
+      context,
+      config.eventToSearch,
+      config.minimumVideoQuality,
+      {
+        onAttempt: (index, total) =>
+          console.log(`Trying link ${String(index)} of ${String(total)}...`),
+        onPlaying: ({ fullscreen }) =>
+          console.log(
+            `Playing${fullscreen ? " in full screen" : ""}. Close the tab to exit.`,
+          ),
+      },
+    );
+  } finally {
+    await browser.close();
+  }
+};
 
-  console.log("Playing video...");
-  await video.evaluate((vid: HTMLVideoElement) => {
-    void vid.play();
-    vid.muted = false;
-    void vid.requestFullscreen();
-  });
-} finally {
-  await browser.close();
+const reportFailure = (error: ScraperError) => {
+  console.error(`${error.name}: ${error.message}`);
+  if (error instanceof StreamNotFoundError) {
+    for (const { url, reason } of error.attempts) {
+      console.error(`  ${url}: ${reason}`);
+    }
+  }
+};
+
+try {
+  await run();
+} catch (error) {
+  // Anything else is a bug and must keep its stack trace.
+  if (!(error instanceof ScraperError)) throw error;
+  reportFailure(error);
+  process.exitCode = 1;
 }

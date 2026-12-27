@@ -1,5 +1,10 @@
 import type { BrowserContext } from "playwright";
 import { launchRojadirectaPage } from "../utils/launcher.ts";
+import {
+  playVideo,
+  waitUntilClosed,
+  type PlaybackStart,
+} from "../utils/playbackUtils.ts";
 import { getStreamUrls } from "../utils/searchUtils.ts";
 import {
   findVideoWithQuality,
@@ -39,4 +44,36 @@ export const searchAndFindVideo = async (
   } finally {
     await resultsPage.close();
   }
+};
+
+export interface WatchOptions extends SearchOptions {
+  /** Limit for the video to start playing once it is found. */
+  playTimeoutMs?: number;
+  onPlaying?: (playback: PlaybackStart) => void;
+}
+
+/**
+ * Searches an event, plays its stream and waits until the user closes the tab.
+ * @throws ScraperError when the search fails, playback fails or the tab crashes
+ */
+export const watchEvent = async (
+  context: BrowserContext,
+  eventName: string,
+  minimumQuality: number,
+  { playTimeoutMs, onPlaying, ...searchOptions }: WatchOptions = {},
+): Promise<void> => {
+  const { page, video } = await searchAndFindVideo(
+    context,
+    eventName,
+    minimumQuality,
+    searchOptions,
+  );
+  try {
+    const playback = await playVideo(page, video, playTimeoutMs);
+    onPlaying?.(playback);
+  } catch (error) {
+    await page.close();
+    throw error;
+  }
+  await waitUntilClosed(page);
 };
