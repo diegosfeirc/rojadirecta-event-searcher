@@ -1,0 +1,87 @@
+name: Deploy to Vercel
+description: Builds the web app with the Vercel CLI and uploads the result without publishing it.
+
+inputs:
+  target:
+    description: "preview or production"
+    required: true
+  token:
+    description: Vercel token
+    required: true
+  chromium:
+    description: "true to install the headless Chromium shell before deploying"
+    required: false
+    default: "false"
+
+outputs:
+  url:
+    description: URL of the new deployment, not the public one
+    value: ${{ steps.deploy.outputs.url }}
+  cli:
+    description: Package of the Vercel CLI, for the steps of the caller that run it
+    value: ${{ steps.cli.outputs.package }}
+
+# Expects the repository to be checked out, and VERCEL_ORG_ID and
+# VERCEL_PROJECT_ID in the env of the caller's job.
+runs:
+  using: composite
+  steps:
+    - id: cli
+      shell: bash
+      run: echo "package=vercel@69.10.0" >> "$GITHUB_OUTPUT"
+    # Installs pnpm (packageManager), Node.js (.nvmrc) and the dependencies
+    - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+      with:
+        cache: true
+        require-lockfile: true
+    # Before deploying, so that a failed download stops the release early.
+    - if: inputs.chromium == 'true'
+      shell: bash
+      run: pnpm --filter @event-searcher/web exec playwright install --with-deps --only-shell chromium
+    # From the repository root: the Root Directory of the project is apps/web.
+    - name: Pull the project settings
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERCEL_CLI: ${{ steps.cli.outputs.package }}
+        VERCEL_TOKEN: ${{ inputs.token }}
+      run: |
+        if [ "$TARGET" != "preview" ] && [ "$TARGET" != "production" ]; then
+          echo "::error::target must be preview or production, not '$TARGET'."
+          exit 1
+        fi
+        pnpm dlx "$VERCEL_CLI" pull --yes --environment="$TARGET"
+    # Without the token: the build runs code of the app and its dependencies.
+    - name: Build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERCEL_CLI: ${{ steps.cli.outputs.package }}
+      run: |
+        if [ "$TARGET" = "production" ]; then
+          pnpm dlx "$VERCEL_CLI" build --yes --prod
+        else
+          pnpm dlx "$VERCEL_CLI" build --yes
+        fi
+    - name: Deploy
+      id: deploy
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERCEL_CLI: ${{ steps.cli.outputs.package }}
+        VERCEL_TOKEN: ${{ inputs.token }}
+      run: |
+        # stdout of deploy is the URL and nothing else; the logs go to stderr.
+        if [ "$TARGET" = "production" ]; then
+          # Staged: the caller promotes it only after the smoke test passes.
+          url=$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt --prod --skip-domain)
+        else
+          url=$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt)
+        fi
+
+        if [[ ! "$url" =~ ^https://[^[:space:]]+$ ]]; then
+          echo "::error::vercel deploy did not print a single https:// URL. See the log of this step."
+          printf '%s\n' "$url"
+          exit 1
+        fi
+        echo "url=$url" >> "$GITHUB_OUTPUT"

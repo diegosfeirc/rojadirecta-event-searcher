@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineProject } from "vitest/config";
+import { configDefaults, defineProject } from "vitest/config";
 
 export default defineProject({
   plugins: [react()],
@@ -7,5 +7,7 @@ export default defineProject({
   test: {
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
+    // Playwright owns test/e2e: Vitest would also pick up its *.spec.ts files.
+    exclude: [...configDefaults.exclude, "test/e2e/**"],
   },
 });
