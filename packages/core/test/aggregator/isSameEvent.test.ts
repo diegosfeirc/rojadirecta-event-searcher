@@ -32,6 +32,11 @@ test.for<[string, SportsEvent, SportsEvent]>([
     withTeams("Celtics", "Lakers"),
   ],
   [
+    "a name that contains the letters of a placeholder",
+    withTeams("Outback", "Football Club"),
+    withTeams("OUTBACK", "Football Club"),
+  ],
+  [
     "names in Cyrillic",
     withTeams("Спартак", "Зенит"),
     withTeams("СПАРТАК", "Зенит"),
@@ -121,10 +126,17 @@ test.for<[string, SportsEvent, SportsEvent]>([
   ["a placeholder title", withTitle("TBD"), withTitle("TBD")],
   ["a title without letters", withTitle("***"), withTitle("***")],
   [
-    "a title of unknown sides",
-    withTitle("TBD vs TBD"),
-    withTitle("TBD vs TBD"),
+    "teams por confirmar",
+    withTeams("Por confirmar", "Albany"),
+    withTeams("Por confirmar", "Albany"),
   ],
+  ...["TBD vs TBD", "TBD/TBD", "TBD-TBD", "T.B.A. x T.B.A.", "TBD at TBD"].map(
+    (title): [string, SportsEvent, SportsEvent] => [
+      `the title ${title}`,
+      withTitle(title),
+      withTitle(title),
+    ],
+  ),
   [
     "a title with one unknown side",
     withTitle("Albany - Por definir"),

@@ -6,11 +6,8 @@ export type SameEventRule = (a: SportsEvent, b: SportsEvent) => boolean;
 /** Sources round or delay the start of the same match by some minutes. */
 const MAX_START_DIFFERENCE_MS = 30 * 60_000;
 
-/** What a source writes when a side is not known yet, already normalized. */
-const PLACEHOLDERS = new Set(["", "tbd", "tba", "pordefinir"]);
-
-/** What separates both sides in a title: "A - B", "A vs. B", "A @ B". */
-const SIDE_SEPARATOR = /\s(?:[-–—@]|vs?\.?)\s/i;
+/** What a source writes, in a name or inside a title, when a side is not known yet. */
+const PLACEHOLDER = /\bt\.?b\.?[ad]\b|\bpor\s+(?:definir|confirmar)\b/i;
 
 /**
  * The default rule: same sport, start within 30 minutes and same names, with
@@ -27,7 +24,7 @@ export const isSameEvent: SameEventRule = (a, b) => {
   const difference = Math.abs(a.startsAt.getTime() - b.startsAt.getTime());
   if (difference > MAX_START_DIFFERENCE_MS) return false;
 
-  if (!a.teams || !b.teams) return isSameTitle(a.title, b.title);
+  if (!a.teams || !b.teams) return isSameName(a.title, b.title);
   const [a1, a2] = a.teams;
   const [b1, b2] = b.teams;
   return (
@@ -36,22 +33,19 @@ export const isSameEvent: SameEventRule = (a, b) => {
   );
 };
 
+/** Unknown names never match: two undecided matches may not be the same one. */
 const isSameName = (a: string, b: string) => {
+  if (PLACEHOLDER.test(a) || PLACEHOLDER.test(b)) return false;
   const name = normalizeName(a);
-  return !PLACEHOLDERS.has(name) && name === normalizeName(b);
+  return name !== "" && name === normalizeName(b);
 };
 
-// "TBD vs TBD" is as unknown as a team called "TBD".
-const isSameTitle = (a: string, b: string) =>
-  isSameName(a, b) &&
-  !a
-    .split(SIDE_SEPARATOR)
-    .some((side) => PLACEHOLDERS.has(normalizeName(side)));
-
-/** Letters and digits of any alphabet, in lower case and without accents. */
+/**
+ * Letters and digits of any alphabet, in lower case. NFD splits the accents
+ * from their letters, so they are dropped with the punctuation.
+ */
 const normalizeName = (name: string) =>
   name
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
