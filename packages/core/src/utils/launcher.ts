@@ -1,20 +1,26 @@
-import type { Browser, Page } from "puppeteer";
+import type { BrowserContext, Page } from "playwright";
+import { SourceUnavailableError } from "../errors.ts";
+import { describeFailure, isBrowserGone } from "./failureUtils.ts";
+
+export const ROJADIRECTA_URL = "http://www.rojadirecta.eu/";
 
 /**
- * Launches the Rojadirecta page.
- * @param browser Puppeteer browser instance
- * @returns Puppeteer page instance or undefined on failure
+ * Opens the Rojadirecta front page in a new tab of the context.
+ * The caller must close the tab.
  */
 export const launchRojadirectaPage = async (
-  browser: Browser,
-): Promise<Page | null> => {
+  context: BrowserContext,
+): Promise<Page> => {
+  const page = await context.newPage();
   try {
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1440, height: 900 });
-    await page.goto("http://www.rojadirecta.eu/");
-    return page;
+    // The events are already in the HTML: a slow external script must not fail the load.
+    await page.goto(ROJADIRECTA_URL, { waitUntil: "domcontentloaded" });
   } catch (error) {
-    console.error("Failed to launch Rojadirecta page:", error);
-    return null;
+    await page.close();
+    if (isBrowserGone(context)) throw error;
+    throw new SourceUnavailableError(ROJADIRECTA_URL, describeFailure(error), {
+      cause: error,
+    });
   }
+  return page;
 };

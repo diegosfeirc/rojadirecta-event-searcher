@@ -1,19 +1,119 @@
-import { afterEach, expect, test, vi } from "vitest";
+import type { Browser } from "playwright";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+} from "vitest";
+import {
+  EventNotFoundError,
+  SourceUnavailableError,
+  StreamNotFoundError,
+} from "../errors.ts";
+import {
+  launchTestBrowser,
+  openFakeSite,
+  type FakeSite,
+} from "../testing/fakeSite.ts";
+import { eventListPage, htmlPage, videoPage } from "../testing/pages.ts";
 import { searchAndFindVideo } from "./eventService.ts";
 
-type Browser = Parameters<typeof searchAndFindVideo>[0];
+const FRONT_PAGE = "http://www.rojadirecta.eu/";
+const EVENT = "Albany - Syracuse";
+const OTHER_STREAM = "http://other.test/live";
+const EVENT_STREAM = "http://stream.test/live";
 
-afterEach(() => {
-  vi.restoreAllMocks();
+let browser: Browser;
+let site: FakeSite;
+
+beforeAll(async () => {
+  browser = await launchTestBrowser();
+});
+afterAll(async () => {
+  await browser.close();
+});
+beforeEach(async () => {
+  site = await openFakeSite(browser);
+});
+afterEach(async () => {
+  await site.close();
 });
 
-test("rejects when the source page cannot be opened", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  const browser = {
-    newPage: () => Promise.reject(new Error("browser closed")),
-  } as unknown as Browser;
+const search = () =>
+  searchAndFindVideo(site.context, EVENT, 720, { attemptTimeoutMs: 800 });
 
-  await expect(
-    searchAndFindVideo(browser, "Albany - Syracuse", 720),
-  ).rejects.toThrow("Failed to launch Rojadirecta page.");
+test("plays the requested event, not the first one, using only its links", async () => {
+  site.serve(
+    FRONT_PAGE,
+    eventListPage([
+      { title: "Other - Team", channels: [EVENT], links: [OTHER_STREAM] },
+      { title: EVENT, links: [EVENT_STREAM] },
+    ]),
+  );
+  site.serve(OTHER_STREAM, videoPage());
+  site.serve(EVENT_STREAM, videoPage());
+
+  const found = await search();
+
+  expect(found.page.url()).toBe(EVENT_STREAM);
+  expect(site.unservedRequests).toEqual([]);
+});
+
+test("leaves only the winning tab open", async () => {
+  site.serve(
+    FRONT_PAGE,
+    eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
+  );
+  site.serve(EVENT_STREAM, videoPage());
+
+  const found = await search();
+
+  expect(site.context.pages()).toEqual([found.page]);
+});
+
+test("rejects with SourceUnavailableError when the site cannot be reached", async () => {
+  site.serveWith(FRONT_PAGE, (route) => route.abort("connectionreset"));
+
+  const failure = search();
+
+  await expect(failure).rejects.toBeInstanceOf(SourceUnavailableError);
+  await expect(failure).rejects.toMatchObject({ url: FRONT_PAGE });
+  expect(site.context.pages()).toEqual([]);
+});
+
+test("rejects with SourceUnavailableError when the page has no events", async () => {
+  site.serve(FRONT_PAGE, htmlPage("<p>Blocked by your provider</p>"));
+
+  await expect(search()).rejects.toBeInstanceOf(SourceUnavailableError);
+  expect(site.context.pages()).toEqual([]);
+});
+
+test("rejects with EventNotFoundError when no event matches", async () => {
+  site.serve(
+    FRONT_PAGE,
+    eventListPage([{ title: "Other - Team", links: [OTHER_STREAM] }]),
+  );
+
+  await expect(search()).rejects.toBeInstanceOf(EventNotFoundError);
+  expect(site.context.pages()).toEqual([]);
+});
+
+test("rejects with StreamNotFoundError when no link has a suitable video", async () => {
+  site.serve(
+    FRONT_PAGE,
+    eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
+  );
+  site.serve(EVENT_STREAM, videoPage({ height: 480 }));
+
+  const failure = search();
+
+  await expect(failure).rejects.toBeInstanceOf(StreamNotFoundError);
+  await expect(failure).rejects.toMatchObject({
+    eventName: EVENT,
+    minimumQuality: 720,
+    attempts: [{ url: EVENT_STREAM }],
+  });
+  expect(site.context.pages()).toEqual([]);
 });

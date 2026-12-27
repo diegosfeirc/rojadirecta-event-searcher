@@ -1,4 +1,3 @@
-import type { Browser } from "puppeteer";
 import { initializeBrowser } from "./utils/browserUtils.ts";
 import { searchAndFindVideo } from "./services/eventService.ts";
 
@@ -8,31 +7,21 @@ const config = {
   headless: false,
 };
 
-const main = async () => {
-  let browser: Browser | null = null;
-  try {
-    browser = await initializeBrowser(config.headless);
-    const video = await searchAndFindVideo(
-      browser,
-      config.eventToSearch,
-      config.minimumVideoQuality,
-    );
+const browser = await initializeBrowser(config.headless);
+try {
+  const context = await browser.newContext({ viewport: null });
+  const { video } = await searchAndFindVideo(
+    context,
+    config.eventToSearch,
+    config.minimumVideoQuality,
+  );
 
-    if (video) {
-      console.log("Playing video...");
-      await video.evaluate((vid: HTMLVideoElement) => {
-        void vid.play();
-        vid.muted = false;
-        void vid.requestFullscreen();
-      });
-    } else {
-      console.log("No suitable video found.");
-    }
-  } catch (error) {
-    console.error("Error in main execution:", error);
-  } finally {
-    if (browser) await browser.close();
-  }
-};
-
-await main();
+  console.log("Playing video...");
+  await video.evaluate((vid: HTMLVideoElement) => {
+    void vid.play();
+    vid.muted = false;
+    void vid.requestFullscreen();
+  });
+} finally {
+  await browser.close();
+}

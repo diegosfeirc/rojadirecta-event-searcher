@@ -1,32 +1,42 @@
-import type { Browser } from "puppeteer";
+import type { BrowserContext } from "playwright";
 import { launchRojadirectaPage } from "../utils/launcher.ts";
-import { searchEventOnPage, getEventLinks } from "../utils/searchUtils.ts";
-import { findVideoWithQuality } from "../utils/videoUtils.ts";
+import { getStreamUrls } from "../utils/searchUtils.ts";
+import {
+  findVideoWithQuality,
+  type FoundVideo,
+  type StreamSearch,
+} from "../utils/videoUtils.ts";
+
+export type SearchOptions = Pick<
+  StreamSearch,
+  "attemptTimeoutMs" | "onAttempt"
+>;
 
 /**
- * Handles the end-to-end process of searching for an event and finding a video.
- * @param browser Puppeteer browser instance
- * @param eventName Event name to search
- * @param minimumQuality Minimum video quality required
+ * Searches an event on Rojadirecta and finds a video of its streams.
+ * Only the winning tab stays open: the caller owns it, and the context.
+ * @param context Browser context where the tabs are opened
+ * @param eventName Text of the event title to look for
+ * @param minimumQuality Minimum video height in pixels
+ * @throws ScraperError when the site, the event or a suitable stream is not found
  */
 export const searchAndFindVideo = async (
-  browser: Browser,
+  context: BrowserContext,
   eventName: string,
   minimumQuality: number,
-) => {
-  const page = await launchRojadirectaPage(browser);
-
-  if (!page) {
-    throw new Error("Failed to launch Rojadirecta page.");
+  options: SearchOptions = {},
+): Promise<FoundVideo> => {
+  // Stays open during the search: closing the last tab would close the window.
+  const resultsPage = await launchRojadirectaPage(context);
+  try {
+    const urls = await getStreamUrls(resultsPage, eventName);
+    return await findVideoWithQuality(context, urls, {
+      ...options,
+      eventName,
+      minimumQuality,
+      referer: `${new URL(resultsPage.url()).origin}/`,
+    });
+  } finally {
+    await resultsPage.close();
   }
-
-  await searchEventOnPage(page, eventName);
-  const eventLinks = await getEventLinks(page);
-
-  if (eventLinks.length === 0) {
-    console.warn("No events found for the search.");
-    return null;
-  }
-
-  return await findVideoWithQuality(browser, eventLinks, minimumQuality);
 };

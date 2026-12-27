@@ -8,11 +8,3 @@ catalog:
   vitest: ^5.1.2
   typescript: ~6.0.3
   "@types/node": ^26.6.12
-
-allowBuilds:
-  puppeteer: true
-
-# puppeteer's extract-zip + yauzl 2 silently truncates the Chrome download on
-# Node 26. Remove together with puppeteer in SCRUM-16.
-overrides:
-  "extract-zip>yauzl": ^3.4.0

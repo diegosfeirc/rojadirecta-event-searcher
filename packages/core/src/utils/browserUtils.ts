@@ -1,10 +1,18 @@
-import puppeteer, { type Browser } from "puppeteer";
+import { chromium, type Browser } from "playwright";
+import { BrowserLaunchError } from "../errors.ts";
+import { describeFailure } from "./failureUtils.ts";
 
 /**
- * Initializes the Puppeteer browser instance.
- * @param headless Run browser in headless mode
- * @returns Puppeteer browser instance
+ * Launches Chromium. The caller owns the browser and must close it.
+ * @param headless Run the browser without a window
  */
 export const initializeBrowser = async (headless = true): Promise<Browser> => {
-  return await puppeteer.launch({ headless });
+  try {
+    return await chromium.launch({ headless });
+  } catch (error) {
+    throw new BrowserLaunchError(
+      `Chromium could not be launched (${describeFailure(error)}). Install it with: pnpm --filter @event-searcher/core exec playwright install chromium`,
+      { cause: error },
+    );
+  }
 };
