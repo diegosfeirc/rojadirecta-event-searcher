@@ -61,11 +61,12 @@ The `CI` workflow runs on every pull request and on pushes to `main` and `develo
 
 Each workspace keeps its tests in a `test/` folder that mirrors its sources, never next to them.
 
-- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (only the domain model, which does not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
-  - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the domain API and the `scrape` command, which are the entry points.
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model and the source aggregator, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
+  - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the API of the domain and the aggregator, and the `scrape` command, which are the entry points.
   - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
   - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
+  - `src/aggregator/`: asks several sources at once, each with a time limit, merges the events that are the same match and reports how each source did. It knows no website: it receives the providers.
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.
