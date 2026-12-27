@@ -19,12 +19,14 @@ the other workspaces follows them too.
   static members.
 - Selectors and the layout of a website stay inside `sources/<site>/`, so that a
   new site is a new folder.
-- A file imports only from lower layers: entry points (`cli/`, `browser.ts`),
-  `watchEvent`, `searchAndFindVideo`, then `sources/`, `streams/` and
-  `playback/` (which never import each other), `chromium/`, `errors.ts`. This
-  way a site, the search or the playback can change without touching the
-  others. ESLint enforces it: see `coreLayers` in `eslint.config.mjs`, where a
-  new file or folder of `src/` must be listed before it can import anything.
+- A file imports only from lower layers: entry points (`cli/`, `browser.ts`,
+  `index.ts`), `watchEvent`, `searchAndFindVideo`, then `sources/`, `streams/`
+  and `playback/` (which never import each other), `chromium/`, and last
+  `domain/` (the events, streams and the `SourceProvider` contract) and
+  `errors.ts`, which import no other layer. This way a site, the search or the
+  playback can change without touching the others. ESLint enforces it: see
+  `coreLayers` in `eslint.config.mjs`, where a new file or folder of `src/`
+  must be listed before it can import anything.
 
 ## Tests
 
