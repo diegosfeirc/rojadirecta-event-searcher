@@ -1,9 +1,5 @@
-import type { BrowserContext, Page } from "playwright";
-import { BrowserClosedError } from "./errors.ts";
-import {
-  getStreamUrls,
-  launchRojadirectaPage,
-} from "./sources/rojadirecta/RojadirectaPage.ts";
+import type { BrowserContext } from "playwright";
+import { RojadirectaPage } from "./sources/rojadirecta/RojadirectaPage.ts";
 import {
   findVideoWithQuality,
   type FoundVideo,
@@ -36,33 +32,24 @@ export const searchAndFindVideo = async (
   // Taken before the front page opens, so that its popups are closed too.
   const alreadyOpen = new Set(context.pages());
   // Stays open during the search: closing the last tab would close the window.
-  const resultsPage = await launchRojadirectaPage(context);
+  const results = await RojadirectaPage.open(context);
   // Closing the results tab means the user left; closing a link's tab does not.
   const userLeft = new AbortController();
   const onResultsClosed = () => userLeft.abort();
-  resultsPage.once("close", onResultsClosed);
+  results.page.once("close", onResultsClosed);
   try {
-    const urls = await getStreamUrlsOrThrowIfClosed(resultsPage, eventName);
+    const urls = await results.findStreamUrls(eventName);
     return await findVideoWithQuality(context, urls, {
       ...options,
       eventName,
       minimumQuality,
-      referer: `${new URL(resultsPage.url()).origin}/`,
+      referer: results.referer,
       userLeft: userLeft.signal,
-      keepOpen: new Set([...alreadyOpen, resultsPage]),
+      keepOpen: new Set([...alreadyOpen, results.page]),
     });
   } finally {
     // Our own closing of the tab is not the user leaving.
-    resultsPage.off("close", onResultsClosed);
-    await resultsPage.close();
-  }
-};
-
-const getStreamUrlsOrThrowIfClosed = async (page: Page, eventName: string) => {
-  try {
-    return await getStreamUrls(page, eventName);
-  } catch (error) {
-    if (page.isClosed()) throw new BrowserClosedError({ cause: error });
-    throw error;
+    results.page.off("close", onResultsClosed);
+    await results.close();
   }
 };
