@@ -68,12 +68,11 @@ const CRITERIA: Record<
 
 /**
  * Scores a stream from 0 to 1, the weighted average of its criteria: quality,
- * language, latency, ads and the stability of its source. The criteria follow
- * the weights of the preferences, so only their proportions matter.
+ * language, latency, ads and the stability of its source. The sum is divided by
+ * the total weight, so only the proportions of the weights matter.
  *
  * Data that is not known scores 0.5, so it beats bad data and loses to good
- * data: a stream of which only the language is known does not beat a measured
- * 1080p. The exception is an unknown language, which scores half of the last
+ * data. The exception is an unknown language, which scores half of the last
  * preferred one.
  *
  * `preferences` come already checked from `scoringPreferencesSchema`, so they

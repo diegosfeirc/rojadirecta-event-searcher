@@ -68,7 +68,7 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
   - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
   - `src/aggregator/`: asks several sources at once, each with a time limit, merges the events that are the same match and reports how each source did. It knows no website: it receives the providers.
-  - `src/ranking/`: scores a stream from 0 to 1 and sorts the streams of an event from the best to the worst. The score is the weighted average of quality, language, latency, ads and the stability of the source, with quality first by default. Data that is not known scores in the middle, so it beats bad data and loses to good data. Weights and preferred languages come from `scoringPreferencesSchema`.
+  - `src/ranking/`: scores a stream from 0 to 1 and sorts the streams of an event from the best to the worst. The score is the weighted average of quality, language, latency, ads and the stability of the source, with quality first by default. Data that is not known scores in the middle, so it beats bad data and loses to good data, except an unknown language, which scores half of the last preferred one and so loses to every language of the list. Weights and preferred languages come from `scoringPreferencesSchema`.
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.

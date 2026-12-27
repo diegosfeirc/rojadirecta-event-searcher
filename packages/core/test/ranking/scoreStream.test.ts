@@ -175,7 +175,12 @@ describe("weights", () => {
       latencyMs: 0,
       adCount: 0,
     });
-    const worst = buildStream({ language: "pt" });
+    const worst = buildStream({
+      quality: 1,
+      language: "pt",
+      latencyMs: 1e9,
+      adCount: 1e6,
+    });
 
     expect(
       scoreStream(best, { history: { ok: 1_000_000, failed: 0 } }),
