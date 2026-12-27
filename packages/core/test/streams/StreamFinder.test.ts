@@ -375,3 +375,21 @@ concurrentTest(
     expect(await outcome).toBeInstanceOf(BrowserClosedError);
   },
 );
+
+concurrentTest(
+  "opens no link when the user leaves while a popup is still closing",
+  async (site) => {
+    site.serve(LINK_A, videoPage());
+    const userLeft = new AbortController();
+    const popup = await site.context.newPage();
+    // Emitted before close() resolves, so the attempt has not started yet.
+    popup.once("close", () => userLeft.abort());
+
+    const outcome = await settle(
+      find(site, [LINK_A], { keepOpen: new Set(), userLeft: userLeft.signal }),
+    );
+
+    expect(outcome).toBeInstanceOf(BrowserClosedError);
+    expect(site.requestedUrls).toEqual([]);
+  },
+);
