@@ -30,4 +30,13 @@ export {
   type Stream,
   type StreamType,
 } from "./domain/Stream.ts";
+export {
+  scoreStream,
+  type ScoreOptions,
+  type SourceHistory,
+} from "./ranking/scoreStream.ts";
+export {
+  scoringPreferencesSchema,
+  type ScoringPreferences,
+} from "./ranking/scoringPreferences.ts";
 export { SourceTimeoutError } from "./errors.ts";
