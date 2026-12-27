@@ -1,4 +1,4 @@
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 import {
   afterAll,
   afterEach,
@@ -28,6 +28,7 @@ import {
   videoPage,
 } from "../testing/pages.ts";
 import { searchAndFindVideo, watchEvent } from "./eventService.ts";
+import type { FoundVideo } from "../utils/videoUtils.ts";
 
 const FRONT_PAGE = "http://www.rojadirecta.eu/";
 const EVENT = "Albany - Syracuse";
@@ -297,30 +298,40 @@ describe("when the user closes the window or the browser", () => {
 
   test("closes the popups of the front page too", async () => {
     const gate = "http://stream-a.test/gate";
-    const release = site.hold(gate, "");
+    const linkGate = site.hold(gate, "");
+    // A blocking script keeps the front page loading until its popup is open.
+    const slowScript = "http://front.test/slow.js";
+    const frontGate = site.hold(slowScript, "");
     site.serve(ADS, htmlPage("<p>ad</p>"));
     site.serve(
       FRONT_PAGE,
       eventListPage(
         [{ title: EVENT, links: [LINK_A] }],
-        `window.open(${JSON.stringify(ADS)});`,
+        `window.open(${JSON.stringify(ADS)});
+         document.write('<script src="${slowScript}"><\\/script>');`,
       ),
     );
     site.serve(LINK_A, gatedVideoPage(gate));
-    const found = searchAndFindVideo(site.context, EVENT, 720, {
+    const created: Page[] = [];
+    site.context.on("page", (page) => created.push(page));
+    const outcome = searchAndFindVideo(site.context, EVENT, 720, {
       attemptTimeoutMs: GENEROUS_LIMIT_MS,
-    });
+    }).then(
+      (found) => found,
+      (error: unknown) => error,
+    );
 
-    // The popup is open, then closed, while the search is still running.
-    await site.whenRequested(ADS);
-    await site.whenRequested(LINK_A);
+    // The front page and its popup are open before the front page finishes loading.
+    await expect.poll(() => created.length, { timeout: 4_000 }).toBe(2);
+    frontGate.release();
+    // The link opens too, and then the popup must close while the search runs.
+    await expect.poll(() => created.length, { timeout: 4_000 }).toBe(3);
     await expect
       .poll(() => site.context.pages().length, { timeout: 4_000 })
       .toBe(2);
-    release.release();
+    linkGate.release();
 
-    expect(site.context.pages()).toHaveLength(2);
-    const winner = await found;
+    const winner = (await outcome) as FoundVideo;
     expect(site.context.pages()).toEqual([winner.page]);
   });
 });
@@ -358,6 +369,13 @@ describe("watchEvent while the video is starting", () => {
   const watchTab = () =>
     site.context.pages().find((tab) => tab.url() === EVENT_STREAM);
 
+  /** A crash must end the session; report a hang instead of waiting for the test limit. */
+  const orHang = (outcome: Promise<unknown>) =>
+    Promise.race([
+      outcome,
+      new Promise((resolve) => setTimeout(() => resolve("hung"), 8_000)),
+    ]);
+
   const watch = () => {
     const playing = vi.fn();
     const outcome = watchEvent(site.context, EVENT, 720, {
@@ -392,7 +410,7 @@ describe("watchEvent while the video is starting", () => {
       ?.goto(CRASH_URL)
       .catch(() => undefined);
 
-    expect(await outcome).toBeInstanceOf(PlaybackError);
+    expect(await orHang(outcome)).toBeInstanceOf(PlaybackError);
   });
 
   test("rejects with PlaybackError when the tab crashes while full screen is pending", async () => {
@@ -404,7 +422,7 @@ describe("watchEvent while the video is starting", () => {
       ?.goto(CRASH_URL)
       .catch(() => undefined);
 
-    expect(await outcome).toBeInstanceOf(PlaybackError);
+    expect(await orHang(outcome)).toBeInstanceOf(PlaybackError);
   });
 
   test("tells that the video plays, without full screen, when full screen never settles", async () => {

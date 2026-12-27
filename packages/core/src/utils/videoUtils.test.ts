@@ -167,11 +167,14 @@ siteTest(
     const gate = "http://stream-a.test/gate";
     const gateHold = site.hold(gate, "");
     site.serve(LINK_A, gatedVideoPage(gate, popupScript(ADS)));
-    const search = find(site, [LINK_A]);
-    const outcome = settle(search);
+    const created: Page[] = [];
+    site.context.on("page", (page) => created.push(page));
+    const outcome = settle(find(site, [LINK_A]));
 
-    // The tab and its popup are open; the video cannot win until the gate opens.
-    await site.whenRequested(ADS);
+    // The tab and its popup appear; the video cannot win until the gate opens.
+    await expect
+      .poll(() => created.length, { timeout: POPUP_CLOSED_WITHIN_MS })
+      .toBe(2);
     await expect
       .poll(() => openTabs(site).length, { timeout: POPUP_CLOSED_WITHIN_MS })
       .toBe(1);
