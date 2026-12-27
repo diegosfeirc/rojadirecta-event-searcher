@@ -6,10 +6,12 @@ vi.mock("playwright", () => {
   throw new Error("The root entry loaded playwright.");
 });
 
-test("the root entry exports the domain and loads without Playwright", async () => {
+test("the root entry exports the domain and the aggregator, and loads without Playwright", async () => {
   const core = await import("../src/index.ts");
 
   expect(Object.keys(core).sort()).toEqual([
+    "SourceAggregator",
+    "SourceTimeoutError",
     "createEventId",
     "sourceIdSchema",
     "sourceReferenceSchema",

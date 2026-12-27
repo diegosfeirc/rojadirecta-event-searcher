@@ -25,6 +25,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "p-limit": "^7.3.3",
     "playwright": "catalog:",
     "zod": "^4.6.7"
   }
