@@ -61,15 +61,16 @@ The `CI` workflow runs on every pull request and on pushes to `main` and `develo
 
 Each workspace keeps its tests in a `test/` folder that mirrors its sources, never next to them.
 
-- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through the `@event-searcher/core/browser` subpath. Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
-  - `src/browser.ts` and `src/cli/`: the public API and the `scrape` command, which are the entry points.
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (only the domain model, which does not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
+  - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the domain API and the `scrape` command, which are the entry points.
   - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
   - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.
+  - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder, so it never loads Playwright.
   - `src/errors.ts`: the typed errors.
-  - `test/`: the tests, with the fake site and the page builders they share in `test/support/`.
+  - `test/`: the tests, with the fake site, the page builders and the `FakeProvider` they share in `test/support/`.
 - `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
 - `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`.
