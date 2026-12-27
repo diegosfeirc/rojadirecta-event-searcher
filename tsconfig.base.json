@@ -1,17 +1,10 @@
 {
   "compilerOptions": {
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "target": "ES2022",
-    "module": "NodeNext",
-    "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    "declaration": true,
-    "sourceMap": true,
-    "types": ["node"],
-    "rootDir": "${configDir}/src",
-    "outDir": "${configDir}/dist"
-  },
-  "include": ["${configDir}/src"]
+    "skipLibCheck": true
+  }
 }

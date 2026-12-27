@@ -10,6 +10,8 @@
   },
   "scripts": {
     "build": "pnpm -r run build",
-    "dev": "pnpm --filter @event-searcher/core build && pnpm -r --parallel run dev"
+    "dev": "pnpm --filter @event-searcher/core build && pnpm -r --parallel run dev",
+    "build:types": "pnpm --filter @event-searcher/core build && pnpm --filter @event-searcher/web typegen",
+    "typecheck": "pnpm build:types && pnpm -r run typecheck"
   }
 }

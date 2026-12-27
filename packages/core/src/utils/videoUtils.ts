@@ -13,7 +13,10 @@ export const findVideoWithQuality = async (browser: Browser, eventLinks: Element
             await eventLink.click();
 
             const pages = await browser.pages();
-            const currentPage = pages[pages.length - 1];
+            const currentPage = pages.at(-1);
+            if (!currentPage) {
+                throw new Error("No open page found after clicking the event link.");
+            }
             // Wait for the page to load completely
             await currentPage.waitForNavigation({ waitUntil: "networkidle0" });
 

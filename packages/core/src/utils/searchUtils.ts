@@ -8,17 +8,17 @@ import type { Page, ElementHandle } from "puppeteer";
  */
 export const searchEventOnPage = async (page: Page, eventName: string): Promise<void> => {
     try {
-        const searchInput = await page.$$("xpath/.//input[@id='searchInput']");
-        if (searchInput.length === 0) {
+        const [searchInput] = await page.$$("xpath/.//input[@id='searchInput']");
+        if (!searchInput) {
             throw new Error("Search input not found.");
         }
-        await searchInput[0].type(eventName);
+        await searchInput.type(eventName);
 
-        const events = await page.$$("xpath/.//span[@itemtype='http://schema.org/SportsEvent']");
-        if (events.length === 0) {
+        const [firstEvent] = await page.$$("xpath/.//span[@itemtype='http://schema.org/SportsEvent']");
+        if (!firstEvent) {
             console.warn("No events found.");
         } else {
-            await (events[0] as ElementHandle<Element>).click();
+            await (firstEvent as ElementHandle<Element>).click();
         }
     } catch (error) {
         console.error("Error during event search:", error);
