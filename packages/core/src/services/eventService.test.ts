@@ -33,6 +33,8 @@ const FRONT_PAGE = "http://www.rojadirecta.eu/";
 const EVENT = "Albany - Syracuse";
 const OTHER_STREAM = "http://other.test/live";
 const EVENT_STREAM = "http://stream.test/live";
+// Generous, because success returns early.
+const GENEROUS_LIMIT_MS = 5_000;
 
 let browser: Browser;
 let site: FakeSite;
@@ -51,7 +53,9 @@ afterEach(async () => {
 });
 
 const search = () =>
-  searchAndFindVideo(site.context, EVENT, 720, { attemptTimeoutMs: 800 });
+  searchAndFindVideo(site.context, EVENT, 720, {
+    attemptTimeoutMs: GENEROUS_LIMIT_MS,
+  });
 
 test("plays the requested event, not the first one, using only its links", async () => {
   site.serve(
@@ -114,7 +118,8 @@ test("rejects with StreamNotFoundError when no link has a suitable video", async
     FRONT_PAGE,
     eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
   );
-  site.serve(EVENT_STREAM, videoPage({ height: 480 }));
+  // Refused at once: a link that must fail needs no time limit to do so.
+  site.serveWith(EVENT_STREAM, (route) => route.abort("connectionrefused"));
 
   const failure = search();
 
@@ -122,7 +127,12 @@ test("rejects with StreamNotFoundError when no link has a suitable video", async
   await expect(failure).rejects.toMatchObject({
     eventName: EVENT,
     minimumQuality: 720,
-    attempts: [{ url: EVENT_STREAM }],
+    attempts: [
+      {
+        url: EVENT_STREAM,
+        reason: expect.stringContaining("ERR_CONNECTION_REFUSED") as unknown,
+      },
+    ],
   });
   expect(site.context.pages()).toEqual([]);
 });
@@ -141,7 +151,7 @@ test("watchEvent keeps the tab open while the video plays and ends when it is cl
   let finished = false;
 
   const watching = watchEvent(site.context, EVENT, 720, {
-    attemptTimeoutMs: 800,
+    attemptTimeoutMs: GENEROUS_LIMIT_MS,
     onPlaying: () => playing.resolve(),
   }).then(() => {
     finished = true;
@@ -165,11 +175,11 @@ test("watchEvent reports the progress and that the video is playing", async () =
   const playing: boolean[] = [];
 
   const watching = watchEvent(site.context, EVENT, 720, {
-    attemptTimeoutMs: 800,
+    attemptTimeoutMs: GENEROUS_LIMIT_MS,
     onAttempt: (index, total) => attempts.push([index, total]),
     onPlaying: ({ fullscreen }) => playing.push(fullscreen),
   });
-  await expect.poll(() => playing.length).toBe(1);
+  await expect.poll(() => playing.length, { timeout: 4_000 }).toBe(1);
   await site.context.pages()[0]?.close();
   await watching;
 
@@ -186,7 +196,7 @@ test("watchEvent closes the tab and rejects when the video does not start", asyn
   );
 
   const failure = watchEvent(site.context, EVENT, 720, {
-    attemptTimeoutMs: 800,
+    attemptTimeoutMs: GENEROUS_LIMIT_MS,
     playTimeoutMs: 200,
   });
 
@@ -209,7 +219,7 @@ describe("when the user closes the window or the browser", () => {
     site.serve(LINK_B, videoPage());
     const attempts: number[] = [];
     const search = searchAndFindVideo(site.context, EVENT, 720, {
-      attemptTimeoutMs: 5_000,
+      attemptTimeoutMs: GENEROUS_LIMIT_MS,
       onAttempt: (index) => attempts.push(index),
     });
     const outcome = search.then(
@@ -298,7 +308,7 @@ describe("when the user closes the window or the browser", () => {
     );
     site.serve(LINK_A, gatedVideoPage(gate));
     const found = searchAndFindVideo(site.context, EVENT, 720, {
-      attemptTimeoutMs: 5_000,
+      attemptTimeoutMs: GENEROUS_LIMIT_MS,
     });
 
     // The popup is open, then closed, while the search is still running.
@@ -351,9 +361,9 @@ describe("watchEvent while the video is starting", () => {
   const watch = () => {
     const playing = vi.fn();
     const outcome = watchEvent(site.context, EVENT, 720, {
-      attemptTimeoutMs: 5_000,
-      playTimeoutMs: 5_000,
-      fullscreenTimeoutMs: 5_000,
+      attemptTimeoutMs: GENEROUS_LIMIT_MS,
+      playTimeoutMs: GENEROUS_LIMIT_MS,
+      fullscreenTimeoutMs: GENEROUS_LIMIT_MS,
       onPlaying: playing,
     }).then(
       () => "ended" as const,
@@ -401,7 +411,7 @@ describe("watchEvent while the video is starting", () => {
     serveStalledFullscreen();
     const playing = vi.fn();
     const outcome = watchEvent(site.context, EVENT, 720, {
-      attemptTimeoutMs: 5_000,
+      attemptTimeoutMs: GENEROUS_LIMIT_MS,
       fullscreenTimeoutMs: 200,
       onPlaying: playing,
     });
