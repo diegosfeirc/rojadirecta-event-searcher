@@ -1,0 +1,67 @@
+name: Deploy prod
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer release replaces the one that is still running or waiting for approval.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  # A single job with the environment, so the approval is asked only once.
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: prod
+      url: https://${{ vars.APP_DOMAIN }}
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Staged: the public site keeps the old version until the promote below.
+      - id: stage
+        uses: ./.github/actions/vercel-deploy
+        with:
+          target: production
+          token: ${{ secrets.VERCEL_TOKEN }}
+          chromium: "true"
+      - name: Smoke test the staged deployment
+        run: pnpm --filter @event-searcher/web e2e
+        env:
+          BASE_URL: ${{ steps.stage.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Publish the deployment
+        env:
+          DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}
+          VERCEL_CLI: ${{ steps.stage.outputs.cli }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: pnpm dlx "$VERCEL_CLI" promote "$DEPLOYMENT_URL" --yes
+      - name: Check that the public site answers without a login
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+        run: |
+          # Only proves that the site is public: the old version answers 200 too.
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$APP_DOMAIN/" || true)
+            if [ "$status" = "200" ]; then
+              echo "https://$APP_DOMAIN answers 200."
+              exit 0
+            fi
+            echo "Attempt $attempt: got '$status'. Trying again in 10 seconds."
+            sleep 10
+          done
+          echo "::error::https://$APP_DOMAIN did not answer 200 without a login."
+          exit 1
