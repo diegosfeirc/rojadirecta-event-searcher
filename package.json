@@ -10,6 +10,20 @@
   },
   "scripts": {
     "build": "pnpm -r run build",
-    "dev": "pnpm --filter @event-searcher/core build && pnpm -r --parallel run dev"
+    "dev": "pnpm --filter @event-searcher/core build && pnpm -r --parallel run dev",
+    "build:types": "pnpm --filter @event-searcher/core build && pnpm --filter @event-searcher/web typegen",
+    "typecheck": "pnpm build:types && pnpm -r run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "pnpm build:types && eslint . --max-warnings 0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.3",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "3.10.3",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.77.0"
   }
 }

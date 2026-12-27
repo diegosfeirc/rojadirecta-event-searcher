@@ -9,20 +9,24 @@ import { findVideoWithQuality } from "../utils/videoUtils.ts";
  * @param eventName Event name to search
  * @param minimumQuality Minimum video quality required
  */
-export const searchAndFindVideo = async (browser: Browser, eventName: string, minimumQuality: number) => {
-    const page = await launchRojadirectaPage(browser);
+export const searchAndFindVideo = async (
+  browser: Browser,
+  eventName: string,
+  minimumQuality: number,
+) => {
+  const page = await launchRojadirectaPage(browser);
 
-    if (!page) {
-        throw new Error("Failed to launch Rojadirecta page.");
-    }
+  if (!page) {
+    throw new Error("Failed to launch Rojadirecta page.");
+  }
 
-    await searchEventOnPage(page, eventName);
-    const eventLinks = await getEventLinks(page);
+  await searchEventOnPage(page, eventName);
+  const eventLinks = await getEventLinks(page);
 
-    if (eventLinks.length === 0) {
-        console.warn("No events found for the search.");
-        return null;
-    }
+  if (eventLinks.length === 0) {
+    console.warn("No events found for the search.");
+    return null;
+  }
 
-    return await findVideoWithQuality(browser, eventLinks, minimumQuality);
+  return await findVideoWithQuality(browser, eventLinks, minimumQuality);
 };
