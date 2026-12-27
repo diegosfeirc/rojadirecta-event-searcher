@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@types/puppeteer": "^7.0.4",
     "typescript": "catalog:"
   }
 }
