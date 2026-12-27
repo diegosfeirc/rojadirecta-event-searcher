@@ -1,5 +1,5 @@
 import type { ElementHandle } from "playwright";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { PlaybackError } from "../../src/errors.ts";
 import type { FakeSite } from "../support/fakeSite.ts";
 import { videoPage } from "../support/pages.ts";
@@ -145,4 +145,24 @@ test("waitUntilClosed rejects with PlaybackError when the tab crashes", async ({
   void page.goto("chrome://crash").catch(() => undefined);
 
   await expect(closed).rejects.toBeInstanceOf(PlaybackError);
+});
+
+test("a crash that nobody waits for is not an unhandled rejection", async ({
+  site,
+}) => {
+  const { page, video } = await openStream(site);
+  const onUnhandled = vi.fn();
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    await new StreamPlayer(page, video).play();
+    const crashed = page.waitForEvent("crash");
+    void page.goto("chrome://crash").catch(() => undefined);
+    await crashed;
+    // Node reports unhandled rejections before the next turn of the event loop.
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(onUnhandled).not.toHaveBeenCalled();
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
 });
