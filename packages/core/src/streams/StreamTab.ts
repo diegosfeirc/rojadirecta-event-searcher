@@ -99,6 +99,8 @@ export class StreamTab {
    * The tab stays open and the caller owns it.
    */
   async findVideo(url: string): Promise<ElementHandle> {
+    // A second call would return the video of the first one.
+    if (this.timer) throw new Error("A StreamTab serves a single attempt.");
     this.startTimer();
     this.listen();
     try {
