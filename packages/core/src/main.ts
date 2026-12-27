@@ -3,32 +3,36 @@ import { initializeBrowser } from "./utils/browserUtils.ts";
 import { searchAndFindVideo } from "./services/eventService.ts";
 
 const config = {
-    eventToSearch: "Albany - Syracuse",
-    minimumVideoQuality: 720,
-    headless: false,
+  eventToSearch: "Albany - Syracuse",
+  minimumVideoQuality: 720,
+  headless: false,
 };
 
 const main = async () => {
-    let browser: Browser | null = null;
-    try {
-        browser = await initializeBrowser(config.headless);
-        const video = await searchAndFindVideo(browser, config.eventToSearch, config.minimumVideoQuality);
+  let browser: Browser | null = null;
+  try {
+    browser = await initializeBrowser(config.headless);
+    const video = await searchAndFindVideo(
+      browser,
+      config.eventToSearch,
+      config.minimumVideoQuality,
+    );
 
-        if (video) {
-            console.log("Playing video...");
-            await video.evaluate((vid: HTMLVideoElement) => {
-                vid.play();
-                vid.muted = false;
-                vid.requestFullscreen();
-            });
-        } else {
-            console.log("No suitable video found.");
-        }
-    } catch (error) {
-        console.error("Error in main execution:", error);
-    } finally {
-        if (browser) await browser.close();
+    if (video) {
+      console.log("Playing video...");
+      await video.evaluate((vid: HTMLVideoElement) => {
+        void vid.play();
+        vid.muted = false;
+        void vid.requestFullscreen();
+      });
+    } else {
+      console.log("No suitable video found.");
     }
+  } catch (error) {
+    console.error("Error in main execution:", error);
+  } finally {
+    if (browser) await browser.close();
+  }
 };
 
-main();
+await main();
