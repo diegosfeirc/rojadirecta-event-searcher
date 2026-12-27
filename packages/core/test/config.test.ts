@@ -1,5 +1,7 @@
-import { afterEach, expect, test, vi } from "vitest";
-import { loadConfig } from "../src/config.ts";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { environmentSchema, loadConfig } from "../src/config.ts";
 import { ConfigError } from "../src/errors.ts";
 
 afterEach(() => {
@@ -176,4 +178,20 @@ test("never shows the value of a variable", () => {
     (failure as ConfigError).problems,
   ]);
   expect(shown).not.toContain("hunter2");
+});
+
+describe(".env.example", () => {
+  const example = parseEnv(
+    readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
+  );
+
+  test("has exactly the variables of the schema", () => {
+    expect(Object.keys(example).sort()).toEqual(
+      Object.keys(environmentSchema.shape).sort(),
+    );
+  });
+
+  test("holds the defaults, so copying it changes nothing", () => {
+    expect(loadConfig(example)).toEqual(loadConfig({}));
+  });
 });

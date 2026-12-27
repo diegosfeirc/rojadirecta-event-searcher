@@ -20,7 +20,7 @@ the other workspaces follows them too.
 - Selectors and the layout of a website stay inside `sources/<site>/`, so that a
   new site is a new folder.
 - A file imports only from lower layers: entry points (`cli/`, `browser.ts`,
-  `index.ts`), `watchEvent`, `searchAndFindVideo`, then `sources/`,
+  `index.ts`), `config.ts`, `watchEvent`, `searchAndFindVideo`, then `sources/`,
   `aggregator/`, `streams/` and `playback/` (which never import each other),
   `chromium/`, and last
   `domain/` (the events, streams and the `SourceProvider` contract) and
@@ -28,6 +28,9 @@ the other workspaces follows them too.
   playback can change without touching the others. ESLint enforces it: see
   `coreLayers` in `eslint.config.mjs`, where a new file or folder of `src/`
   must be listed before it can import anything.
+- Only the entry points read the environment, through `loadConfig(process.env)`
+  in `config.ts`. Everything below receives plain parameters. A new variable
+  goes in the schema and in `.env.example`, and a test checks that both agree.
 
 ## Tests
 
