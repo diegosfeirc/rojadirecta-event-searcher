@@ -1,44 +1,35 @@
-import type { Page, ElementHandle } from "puppeteer";
+import type { Page } from "playwright";
+import { EventNotFoundError, SourceUnavailableError } from "../errors.ts";
+
+const EVENT_ROW = '[itemtype="http://schema.org/SportsEvent"]';
+const STREAM_LINK = 'a[rel="nofollow"][target="_blank"]';
 
 /**
- * Searches for an event on the page.
- * @param page Puppeteer page instance
- * @param eventName Event name to search
+ * Reads the stream URLs of an event straight from the page: every event and
+ * its links are already in the HTML, so there is nothing to click or expand.
+ * @param page Rojadirecta front page
+ * @param eventName Text of the event title to look for
+ * @returns The distinct http(s) URLs of the first matching event
  */
-export const searchEventOnPage = async (
+export const getStreamUrls = async (
   page: Page,
   eventName: string,
-): Promise<void> => {
-  try {
-    const [searchInput] = await page.$$("xpath/.//input[@id='searchInput']");
-    if (!searchInput) {
-      throw new Error("Search input not found.");
-    }
-    await searchInput.type(eventName);
+): Promise<string[]> => {
+  const rows = page.locator(EVENT_ROW);
+  if ((await rows.count()) === 0) {
+    throw new SourceUnavailableError(page.url(), "the page lists no events");
+  }
 
-    const [firstEvent] = await page.$$(
-      "xpath/.//span[@itemtype='http://schema.org/SportsEvent']",
+  // Only the title: the whole row also contains channel names.
+  const row = rows
+    .filter({ has: page.locator(".menutitle", { hasText: eventName }) })
+    .first();
+  if ((await row.count()) === 0) throw new EventNotFoundError(eventName);
+
+  const urls = await row
+    .locator(STREAM_LINK)
+    .evaluateAll((links: HTMLAnchorElement[]) =>
+      links.map((link) => link.href).filter((href) => /^https?:/.test(href)),
     );
-    if (!firstEvent) {
-      console.warn("No events found.");
-    } else {
-      await firstEvent.click();
-    }
-  } catch (error) {
-    console.error("Error during event search:", error);
-  }
-};
-
-/**
- * Gets the event links from the page.
- * @param page Puppeteer page instance
- * @returns List of event link elements
- */
-export const getEventLinks = async (page: Page): Promise<ElementHandle[]> => {
-  try {
-    return await page.$$("xpath/.//a[@rel='nofollow']//span[text()='Ver']");
-  } catch (error) {
-    console.error("Error fetching event links:", error);
-    return [];
-  }
+  return [...new Set(urls)];
 };

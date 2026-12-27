@@ -1,20 +1,30 @@
-import type { Browser, Page } from "puppeteer";
+import type { BrowserContext, Page } from "playwright";
+import { BrowserClosedError, SourceUnavailableError } from "../errors.ts";
+import { openTab } from "./browserUtils.ts";
+import { describeFailure, wasClosedMeanwhile } from "./failureUtils.ts";
+
+export const ROJADIRECTA_URL = "http://www.rojadirecta.eu/";
 
 /**
- * Launches the Rojadirecta page.
- * @param browser Puppeteer browser instance
- * @returns Puppeteer page instance or undefined on failure
+ * Opens the Rojadirecta front page in a new tab of the context.
+ * The caller must close the tab.
+ * @throws BrowserClosedError when the tab or the browser is closed meanwhile
+ * @throws SourceUnavailableError when the page cannot be loaded
  */
 export const launchRojadirectaPage = async (
-  browser: Browser,
-): Promise<Page | null> => {
+  context: BrowserContext,
+): Promise<Page> => {
+  const page = await openTab(context);
   try {
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1440, height: 900 });
-    await page.goto("http://www.rojadirecta.eu/");
-    return page;
+    // The events are already in the HTML: a slow external script must not fail the load.
+    await page.goto(ROJADIRECTA_URL, { waitUntil: "domcontentloaded" });
   } catch (error) {
-    console.error("Failed to launch Rojadirecta page:", error);
-    return null;
+    const closedByUser = await wasClosedMeanwhile(context, page);
+    if (!page.isClosed()) await page.close();
+    if (closedByUser) throw new BrowserClosedError({ cause: error });
+    throw new SourceUnavailableError(ROJADIRECTA_URL, describeFailure(error), {
+      cause: error,
+    });
   }
+  return page;
 };
