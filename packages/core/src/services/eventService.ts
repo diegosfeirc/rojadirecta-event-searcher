@@ -102,7 +102,6 @@ export const watchEvent = async (
   // Listening starts before playback, so that a crash at any moment ends in an
   // error instead of a wait for an event that has already fired.
   const closed = waitUntilClosed(page);
-  closed.catch(() => undefined);
   try {
     const playback = await Promise.race([
       playVideo(page, video, { playTimeoutMs, fullscreenTimeoutMs }),
