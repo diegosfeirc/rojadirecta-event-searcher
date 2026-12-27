@@ -90,13 +90,7 @@ const tryLink = async (
     // A slow popup of an earlier attempt may have appeared before the listener.
     await closeStrayPages(context, withPage(keepOpen, page));
     outcome = await waitForVideo(context, page, url, search);
-    if ("reason" in outcome && page.isClosed()) {
-      // Only this tab, or the whole window? Do not open another tab until sure.
-      await sleep(WINDOW_CLOSE_GRACE_MS, undefined, {
-        signal: search.userLeft,
-      }).catch(() => undefined);
-      throwIfUserLeft(context, search.userLeft);
-    }
+    if ("reason" in outcome) await waitForWindowToClose(context, search);
     return outcome;
   } finally {
     context.off("page", closePopup);
@@ -116,6 +110,21 @@ const waitForVideo = async (
     throwIfUserLeft(context, search.userLeft, error);
     return { reason: describeFailure(error) };
   }
+};
+
+/**
+ * A failure may be the first sign of a closing window: its tabs close one after
+ * the other. Do not open another tab until the results tab has had the time to
+ * close too, which ends the wait at once.
+ */
+const waitForWindowToClose = async (
+  context: BrowserContext,
+  { userLeft }: StreamSearch,
+) => {
+  await sleep(WINDOW_CLOSE_GRACE_MS, undefined, { signal: userLeft }).catch(
+    () => undefined,
+  );
+  throwIfUserLeft(context, userLeft);
 };
 
 const throwIfUserLeft = (
