@@ -28,7 +28,8 @@ export default defineConfig({
     : {
         command: "pnpm build && pnpm start",
         url: baseURL,
-        reuseExistingServer: true,
+        // A server that is already running may serve another version of the code.
+        reuseExistingServer: false,
         timeout: 10 * 60_000, // the build runs before the server answers
       },
 });
