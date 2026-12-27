@@ -29,7 +29,7 @@ export type Sport = z.infer<typeof sportSchema>;
 /** One sports event, as one or more sources list it. */
 export const sportsEventSchema = z.object({
   /** `<sourceId>:<externalId>`: build it with {@link createEventId}. */
-  id: text,
+  id: text.regex(/^[a-z0-9-]+:.+/),
   sport: sportSchema,
   title: text,
   /** Both sides (teams or players) in the order of the source. Absent when the event has no two sides, like a race. */

@@ -54,6 +54,7 @@ test("trims the text fields", () => {
 });
 
 test.each([
+  ["an id without its source", { id: "42" }],
   ["no sources", { sources: [] }],
   ["an invalid date", { startsAt: new Date("not a date") }],
   ["a blank title", { title: "   " }],
