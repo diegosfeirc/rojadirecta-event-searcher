@@ -2,7 +2,11 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect } from "vitest";
 import { BrowserClosedError, StreamNotFoundError } from "../../src/errors.ts";
 import type { FakeSite } from "../support/fakeSite.ts";
-import { GENEROUS_LIMIT_MS } from "../support/limits.ts";
+import {
+  GATED_LIMIT_MS,
+  GENEROUS_LIMIT_MS,
+  REACTS_WITHIN_MS,
+} from "../support/limits.ts";
 import {
   framePage,
   gatedVideoPage,
@@ -26,10 +30,6 @@ const ADS = "http://ads.test/popup";
 // A short limit is only for links that must fail, and only when nothing after
 // them has to succeed within it.
 const SHORT_LIMIT_MS = 400;
-// For attempts that must stay open while the test waits for Chromium to react.
-const GATED_LIMIT_MS = 20_000;
-// Below the limit of the attempt, whose end would close the popup anyway.
-const REACTS_WITHIN_MS = 15_000;
 
 const unhandledRejections: unknown[] = [];
 const recordRejection = (reason: unknown) => unhandledRejections.push(reason);
@@ -373,5 +373,23 @@ concurrentTest(
     await site.context.close();
 
     expect(await outcome).toBeInstanceOf(BrowserClosedError);
+  },
+);
+
+concurrentTest(
+  "opens no link when the user leaves while a popup is still closing",
+  async (site) => {
+    site.serve(LINK_A, videoPage());
+    const userLeft = new AbortController();
+    const popup = await site.context.newPage();
+    // Emitted before close() resolves, so the attempt has not started yet.
+    popup.once("close", () => userLeft.abort());
+
+    const outcome = await settle(
+      find(site, [LINK_A], { keepOpen: new Set(), userLeft: userLeft.signal }),
+    );
+
+    expect(outcome).toBeInstanceOf(BrowserClosedError);
+    expect(site.requestedUrls).toEqual([]);
   },
 );
