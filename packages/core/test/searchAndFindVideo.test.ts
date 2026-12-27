@@ -57,6 +57,19 @@ test("leaves only the winning tab open", async ({ site }) => {
   expect(site.context.pages()).toEqual([found.page]);
 });
 
+test("leaves a tab that was open before the search", async ({ site }) => {
+  site.serve(
+    FRONT_PAGE,
+    eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
+  );
+  site.serve(EVENT_STREAM, videoPage());
+  const alreadyOpen = await site.context.newPage();
+
+  const found = await search(site);
+
+  expect(site.context.pages()).toEqual([alreadyOpen, found.page]);
+});
+
 test("rejects with SourceUnavailableError when the site cannot be reached", async ({
   site,
 }) => {

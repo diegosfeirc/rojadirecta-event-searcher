@@ -101,6 +101,8 @@ export class StreamTab {
   async findVideo(url: string): Promise<ElementHandle> {
     // A second call would return the video of the first one.
     if (this.timer) throw new Error("A StreamTab serves a single attempt.");
+    // An abort that already happened would never reach the listener.
+    if (this.userLeft?.aborted) throw new Error("the user left");
     this.startTimer();
     this.listen();
     try {
