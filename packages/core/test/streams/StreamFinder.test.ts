@@ -2,7 +2,11 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect } from "vitest";
 import { BrowserClosedError, StreamNotFoundError } from "../../src/errors.ts";
 import type { FakeSite } from "../support/fakeSite.ts";
-import { GENEROUS_LIMIT_MS } from "../support/limits.ts";
+import {
+  GATED_LIMIT_MS,
+  GENEROUS_LIMIT_MS,
+  REACTS_WITHIN_MS,
+} from "../support/limits.ts";
 import {
   framePage,
   gatedVideoPage,
@@ -26,10 +30,6 @@ const ADS = "http://ads.test/popup";
 // A short limit is only for links that must fail, and only when nothing after
 // them has to succeed within it.
 const SHORT_LIMIT_MS = 400;
-// For attempts that must stay open while the test waits for Chromium to react.
-const GATED_LIMIT_MS = 20_000;
-// Below the limit of the attempt, whose end would close the popup anyway.
-const REACTS_WITHIN_MS = 15_000;
 
 const unhandledRejections: unknown[] = [];
 const recordRejection = (reason: unknown) => unhandledRejections.push(reason);
