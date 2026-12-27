@@ -190,7 +190,10 @@ export class SourceAggregator {
   }
 }
 
-/** Rejects only when `signal` aborts: any other failure ends in the run. */
+/**
+ * Never rejects: every failure ends in the run. When `signal` aborts the call
+ * has already rejected on its own, so nobody sees this result.
+ */
 const runSource = async <T>(
   { provider, timeoutMs = DEFAULT_TIMEOUT_MS }: AggregatedSource,
   query: Query<T>,
@@ -226,8 +229,6 @@ const runSource = async <T>(
       },
     };
   } catch (error) {
-    // The caller left: that says nothing about the source.
-    if (signal?.aborted) throw error;
     return {
       items: [],
       run: {
