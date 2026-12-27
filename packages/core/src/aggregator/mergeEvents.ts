@@ -16,8 +16,9 @@ interface EventGroup {
  * its id, title and start, and the later ones only add their sources and the
  * teams or league that are still missing.
  *
- * Two events of one source are merged only if they also share an `externalId`:
- * a source that lists two matches knows that they are different.
+ * Within one source the `externalId` decides, not the rule: the same one is
+ * always the same event, so no reference ends up in two events, and different
+ * ones are always different matches, because the source knows them apart.
  */
 export const mergeEvents = (
   events: readonly SportsEvent[],
@@ -34,12 +35,20 @@ export const mergeEvents = (
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 };
 
-/** The matching group that starts closest to the event; the first one if tied. */
+/**
+ * The group that already has a reference of the event. Otherwise, the matching
+ * group that starts closest to it; the first one if tied.
+ */
 const findGroup = (
   groups: readonly EventGroup[],
   event: SportsEvent,
   isSame: SameEventRule,
 ) => {
+  const known = groups.find(({ merged }) =>
+    merged.sources.some((ref) => hasReference(event, ref)),
+  );
+  if (known) return known;
+
   let closest: EventGroup | undefined;
   let closestDistance = Infinity;
   for (const group of groups) {
@@ -49,7 +58,7 @@ const findGroup = (
     if (
       distance < closestDistance &&
       isSame(group.base, event) &&
-      sourcesAllowMerge(group.merged.sources, event.sources)
+      !shareSource(group.merged, event)
     ) {
       closest = group;
       closestDistance = distance;
@@ -58,18 +67,10 @@ const findGroup = (
   return closest;
 };
 
-/** Every source present on both sides must have a reference in common. */
-const sourcesAllowMerge = (
-  known: readonly SourceReference[],
-  added: readonly SourceReference[],
-) =>
-  added.every(({ sourceId }) => {
-    const ofSource = known.filter((ref) => ref.sourceId === sourceId);
-    return (
-      ofSource.length === 0 ||
-      added.some((ref) => ofSource.some((other) => isSameReference(ref, other)))
-    );
-  });
+const shareSource = (a: SportsEvent, b: SportsEvent) =>
+  a.sources.some(({ sourceId }) =>
+    b.sources.some((other) => other.sourceId === sourceId),
+  );
 
 const addListing = (merged: SportsEvent, event: SportsEvent): SportsEvent => ({
   ...merged,
@@ -77,11 +78,14 @@ const addListing = (merged: SportsEvent, event: SportsEvent): SportsEvent => ({
   league: merged.league ?? event.league,
   sources: [
     ...merged.sources,
-    ...event.sources.filter(
-      (ref) => !merged.sources.some((other) => isSameReference(ref, other)),
-    ),
+    ...event.sources.filter((ref) => !hasReference(merged, ref)),
   ],
 });
 
-const isSameReference = (a: SourceReference, b: SourceReference) =>
-  a.sourceId === b.sourceId && a.externalId === b.externalId;
+const hasReference = (
+  { sources }: SportsEvent,
+  { sourceId, externalId }: SourceReference,
+) =>
+  sources.some(
+    (ref) => ref.sourceId === sourceId && ref.externalId === externalId,
+  );

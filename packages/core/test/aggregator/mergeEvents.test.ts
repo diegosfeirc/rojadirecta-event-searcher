@@ -142,6 +142,28 @@ test("keeps two events of one source apart unless they share the externalId", ()
   ).toEqual(["site-a:1"]);
 });
 
+test("keeps one event per externalId, even when its data changed", () => {
+  const events = [
+    listing("site-a", { startsAt: at("15:00") }),
+    listing("site-a", {
+      startsAt: at("15:45"),
+      teams: ["Albany FC", "Boston"],
+    }),
+  ];
+
+  expect(mergeEvents(events)).toEqual([events[0]]);
+});
+
+test("prefers the event with the same externalId to a closer one", () => {
+  const events = [
+    listing("site-a", { startsAt: at("20:00") }, "1"),
+    listing("site-a", { startsAt: at("20:40") }, "2"),
+    listing("site-a", { startsAt: at("20:40") }, "1"),
+  ];
+
+  expect(sourcesOf(mergeEvents(events))).toEqual([["site-a:1"], ["site-a:2"]]);
+});
+
 test("remembers the sources that joined a group later", () => {
   const events = [
     listing("site-a"),
