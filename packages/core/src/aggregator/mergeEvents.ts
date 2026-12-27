@@ -17,8 +17,8 @@ interface EventGroup {
  * teams or league that are still missing.
  *
  * Within one source the `externalId` decides, not the rule: the same one is
- * always the same event, so no reference ends up in two events, and different
- * ones are always different matches, because the source knows them apart.
+ * the same event, even if its data changed, and different ones are different
+ * matches, because the source knows them apart.
  */
 export const mergeEvents = (
   events: readonly SportsEvent[],

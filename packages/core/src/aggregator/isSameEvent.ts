@@ -7,7 +7,8 @@ export type SameEventRule = (a: SportsEvent, b: SportsEvent) => boolean;
 const MAX_START_DIFFERENCE_MS = 30 * 60_000;
 
 /** What a source writes, in a name or inside a title, when a side is not known yet. */
-const PLACEHOLDER = /\bt\.?b\.?[ad]\b|\bpor\s+(?:definir|confirmar)\b/i;
+const PLACEHOLDER =
+  /\bt[\s.]*b[\s.]*[ad]\b|\bpor[\s-]*(?:definir|confirmar)\b/i;
 
 /**
  * The default rule: same sport, start within 30 minutes and same names, with
