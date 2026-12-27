@@ -1,7 +1,7 @@
 import type { BrowserContext } from "playwright";
 import { RojadirectaPage } from "./sources/rojadirecta/RojadirectaPage.ts";
 import {
-  findVideoWithQuality,
+  StreamFinder,
   type FoundVideo,
   type StreamSearch,
 } from "./streams/StreamFinder.ts";
@@ -39,7 +39,7 @@ export const searchAndFindVideo = async (
   results.page.once("close", onResultsClosed);
   try {
     const urls = await results.findStreamUrls(eventName);
-    return await findVideoWithQuality(context, urls, {
+    const finder = new StreamFinder(context, {
       ...options,
       eventName,
       minimumQuality,
@@ -47,6 +47,7 @@ export const searchAndFindVideo = async (
       userLeft: userLeft.signal,
       keepOpen: new Set([...alreadyOpen, results.page]),
     });
+    return await finder.find(urls);
   } finally {
     // Our own closing of the tab is not the user leaving.
     results.page.off("close", onResultsClosed);

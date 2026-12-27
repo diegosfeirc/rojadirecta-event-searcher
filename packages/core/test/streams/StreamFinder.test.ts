@@ -15,7 +15,7 @@ import {
   videoPage,
 } from "../support/pages.ts";
 import {
-  findVideoWithQuality,
+  StreamFinder,
   type FoundVideo,
   type StreamSearch,
 } from "../../src/streams/StreamFinder.ts";
@@ -66,13 +66,13 @@ const find = (
   urls: string[],
   overrides: Partial<StreamSearch> = {},
 ) =>
-  findVideoWithQuality(site.context, urls, {
+  new StreamFinder(site.context, {
     eventName: "Albany - Syracuse",
     minimumQuality: 720,
     referer: REFERER,
     attemptTimeoutMs: GENEROUS_LIMIT_MS,
     ...overrides,
-  });
+  }).find(urls);
 
 /** The outcome of a search that the test does not await right away. */
 const settle = (search: Promise<FoundVideo>) =>
