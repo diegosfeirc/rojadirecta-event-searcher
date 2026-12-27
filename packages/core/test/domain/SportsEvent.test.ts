@@ -57,6 +57,7 @@ test.each([
   ["an id without its source", { id: "42" }],
   ["no sources", { sources: [] }],
   ["an invalid date", { startsAt: new Date("not a date") }],
+  ["a date as text", { startsAt: "2026-12-12T15:00" }],
   ["a blank title", { title: "   " }],
   ["a single team", { teams: ["Albany"] }],
   ["three teams", { teams: ["Albany", "Syracuse", "Utica"] }],
