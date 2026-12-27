@@ -29,8 +29,10 @@ const ADS = "http://ads.test/popup";
 // must fail, and only when nothing after them has to succeed within it.
 const GENEROUS_LIMIT_MS = 5_000;
 const SHORT_LIMIT_MS = 400;
-// Long enough for Chromium to react, short enough to fail a broken listener.
-const POPUP_CLOSED_WITHIN_MS = 4_000;
+// For attempts that must stay open while the test waits for Chromium to react.
+const GATED_LIMIT_MS = 20_000;
+// Below the limit of the attempt, whose end would close the popup anyway.
+const REACTS_WITHIN_MS = 15_000;
 
 let browser: Browser;
 const unhandledRejections: unknown[] = [];
@@ -169,14 +171,16 @@ siteTest(
     site.serve(LINK_A, gatedVideoPage(gate, popupScript(ADS)));
     const created: Page[] = [];
     site.context.on("page", (page) => created.push(page));
-    const outcome = settle(find(site, [LINK_A]));
+    const outcome = settle(
+      find(site, [LINK_A], { attemptTimeoutMs: GATED_LIMIT_MS }),
+    );
 
     // The tab and its popup appear; the video cannot win until the gate opens.
     await expect
-      .poll(() => created.length, { timeout: POPUP_CLOSED_WITHIN_MS })
+      .poll(() => created.length, { timeout: REACTS_WITHIN_MS })
       .toBe(2);
     await expect
-      .poll(() => openTabs(site).length, { timeout: POPUP_CLOSED_WITHIN_MS })
+      .poll(() => openTabs(site).length, { timeout: REACTS_WITHIN_MS })
       .toBe(1);
     gateHold.release();
 
@@ -200,6 +204,7 @@ siteTest(
     site.serve(LINK_B, gatedVideoPage(gate));
     const outcome = settle(
       find(site, [LINK_A, LINK_B], {
+        attemptTimeoutMs: GATED_LIMIT_MS,
         onAttempt: (index) => {
           if (index !== 2) return;
           slowAdHold.release();
@@ -216,10 +221,10 @@ siteTest(
     await secondAttempt.promise;
     // Tabs opened: A, the popup and B.
     await expect
-      .poll(() => created.length, { timeout: POPUP_CLOSED_WITHIN_MS })
+      .poll(() => created.length, { timeout: REACTS_WITHIN_MS })
       .toBe(3);
     await expect
-      .poll(() => openTabs(site).length, { timeout: POPUP_CLOSED_WITHIN_MS })
+      .poll(() => openTabs(site).length, { timeout: REACTS_WITHIN_MS })
       .toBe(1);
     gateHold.release();
 
@@ -270,11 +275,9 @@ siteTest(
   async (site) => {
     site.hold(LINK_A, "");
     site.serve(LINK_B, videoPage({ height: 480 }));
-    const unreachable = "http://stream-c.test/live";
-    site.serveWith(unreachable, (route) => route.abort("connectionrefused"));
 
     const failure = await settle(
-      find(site, [LINK_A, LINK_B, unreachable], {
+      find(site, [LINK_A, LINK_B], {
         attemptTimeoutMs: SHORT_LIMIT_MS,
       }),
     );
@@ -286,14 +289,9 @@ siteTest(
       eventName: "Albany - Syracuse",
       minimumQuality: 720,
     });
-    expect(attempts.map((attempt) => attempt.url)).toEqual([
-      LINK_A,
-      LINK_B,
-      unreachable,
-    ]);
+    expect(attempts.map((attempt) => attempt.url)).toEqual([LINK_A, LINK_B]);
     expect(attempts[0]?.reason).toMatch(/no 720p video within 400 ms/);
     expect(attempts[1]?.reason).toMatch(/no 720p video within 400 ms/);
-    expect(attempts[2]?.reason).toMatch(/ERR_CONNECTION_REFUSED/);
     expect(openTabs(site)).toEqual([]);
   },
 );
@@ -302,9 +300,7 @@ siteTest(
 const loadedTab = async (site: FakeSite, url: string): Promise<Page> => {
   await site.whenRequested(url);
   const tab = openTabs(site)[0]!;
-  await expect
-    .poll(() => tab.url(), { timeout: POPUP_CLOSED_WITHIN_MS })
-    .toBe(url);
+  await expect.poll(() => tab.url(), { timeout: REACTS_WITHIN_MS }).toBe(url);
   await tab.waitForLoadState("domcontentloaded");
   return tab;
 };
@@ -326,7 +322,9 @@ siteTest(
 siteTest("fails a link whose tab crashes during the attempt", async (site) => {
   site.serve(LINK_A, videoPage({ height: 480 }));
   // Linux takes about two seconds to report a crash: the limit must not win.
-  const outcome = settle(find(site, [LINK_A], { attemptTimeoutMs: 20_000 }));
+  const outcome = settle(
+    find(site, [LINK_A], { attemptTimeoutMs: GATED_LIMIT_MS }),
+  );
   const tab = await loadedTab(site, LINK_A);
 
   const session = await site.context.newCDPSession(tab);

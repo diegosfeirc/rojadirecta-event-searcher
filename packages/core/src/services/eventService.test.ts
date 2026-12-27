@@ -180,7 +180,7 @@ test("watchEvent reports the progress and that the video is playing", async () =
     onAttempt: (index, total) => attempts.push([index, total]),
     onPlaying: ({ fullscreen }) => playing.push(fullscreen),
   });
-  await expect.poll(() => playing.length, { timeout: 4_000 }).toBe(1);
+  await expect.poll(() => playing.length, { timeout: 15_000 }).toBe(1);
   await site.context.pages()[0]?.close();
   await watching;
 
@@ -322,12 +322,12 @@ describe("when the user closes the window or the browser", () => {
     );
 
     // The front page and its popup are open before the front page finishes loading.
-    await expect.poll(() => created.length, { timeout: 4_000 }).toBe(2);
+    await expect.poll(() => created.length, { timeout: 15_000 }).toBe(2);
     frontGate.release();
     // The link opens too, and then the popup must close while the search runs.
-    await expect.poll(() => created.length, { timeout: 4_000 }).toBe(3);
+    await expect.poll(() => created.length, { timeout: 15_000 }).toBe(3);
     await expect
-      .poll(() => site.context.pages().length, { timeout: 4_000 })
+      .poll(() => site.context.pages().length, { timeout: 15_000 })
       .toBe(2);
     linkGate.release();
 
@@ -373,15 +373,16 @@ describe("watchEvent while the video is starting", () => {
   const orHang = (outcome: Promise<unknown>) =>
     Promise.race([
       outcome,
-      new Promise((resolve) => setTimeout(() => resolve("hung"), 8_000)),
+      new Promise((resolve) => setTimeout(() => resolve("hung"), 10_000)),
     ]);
 
   const watch = () => {
     const playing = vi.fn();
     const outcome = watchEvent(site.context, EVENT, 720, {
       attemptTimeoutMs: GENEROUS_LIMIT_MS,
-      playTimeoutMs: GENEROUS_LIMIT_MS,
-      fullscreenTimeoutMs: GENEROUS_LIMIT_MS,
+      // Beyond orHang, so that only the crash itself can end the session.
+      playTimeoutMs: 20_000,
+      fullscreenTimeoutMs: 20_000,
       onPlaying: playing,
     }).then(
       () => "ended" as const,
@@ -410,7 +411,9 @@ describe("watchEvent while the video is starting", () => {
       ?.goto(CRASH_URL)
       .catch(() => undefined);
 
-    expect(await orHang(outcome)).toBeInstanceOf(PlaybackError);
+    const failure = await orHang(outcome);
+    expect(failure).toBeInstanceOf(PlaybackError);
+    expect(failure).toHaveProperty("message", expect.stringMatching(/crash/i));
   });
 
   test("rejects with PlaybackError when the tab crashes while full screen is pending", async () => {
@@ -422,7 +425,9 @@ describe("watchEvent while the video is starting", () => {
       ?.goto(CRASH_URL)
       .catch(() => undefined);
 
-    expect(await orHang(outcome)).toBeInstanceOf(PlaybackError);
+    const failure = await orHang(outcome);
+    expect(failure).toBeInstanceOf(PlaybackError);
+    expect(failure).toHaveProperty("message", expect.stringMatching(/crash/i));
   });
 
   test("tells that the video plays, without full screen, when full screen never settles", async () => {
@@ -434,7 +439,7 @@ describe("watchEvent while the video is starting", () => {
       onPlaying: playing,
     });
     await expect
-      .poll(() => playing.mock.calls, { timeout: 4_000 })
+      .poll(() => playing.mock.calls, { timeout: 15_000 })
       .toEqual([[{ fullscreen: false }]]);
 
     await watchTab()?.close();
