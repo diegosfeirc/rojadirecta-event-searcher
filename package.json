@@ -12,6 +12,11 @@
     "build": "pnpm -r run build",
     "dev": "pnpm --filter @event-searcher/core build && pnpm -r --parallel run dev",
     "build:types": "pnpm --filter @event-searcher/core build && pnpm --filter @event-searcher/web typegen",
-    "typecheck": "pnpm build:types && pnpm -r run typecheck"
+    "typecheck": "pnpm build:types && pnpm -r run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }
