@@ -22,7 +22,7 @@ export const searchEventOnPage = async (
     if (!firstEvent) {
       console.warn("No events found.");
     } else {
-      await (firstEvent as ElementHandle<Element>).click();
+      await firstEvent.click();
     }
   } catch (error) {
     console.error("Error during event search:", error);
@@ -36,9 +36,7 @@ export const searchEventOnPage = async (
  */
 export const getEventLinks = async (page: Page): Promise<ElementHandle[]> => {
   try {
-    return (await page.$$(
-      "xpath/.//a[@rel='nofollow']//span[text()='Ver']",
-    )) as ElementHandle<Element>[];
+    return await page.$$("xpath/.//a[@rel='nofollow']//span[text()='Ver']");
   } catch (error) {
     console.error("Error fetching event links:", error);
     return [];

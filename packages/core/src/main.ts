@@ -21,9 +21,9 @@ const main = async () => {
     if (video) {
       console.log("Playing video...");
       await video.evaluate((vid: HTMLVideoElement) => {
-        vid.play();
+        void vid.play();
         vid.muted = false;
-        vid.requestFullscreen();
+        void vid.requestFullscreen();
       });
     } else {
       console.log("No suitable video found.");
@@ -35,4 +35,4 @@ const main = async () => {
   }
 };
 
-main();
+await main();
