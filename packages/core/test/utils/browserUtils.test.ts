@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { afterEach, expect, test, vi } from "vitest";
-import { BrowserLaunchError } from "../errors.ts";
-import { initializeBrowser } from "./browserUtils.ts";
+import { BrowserLaunchError } from "../../src/errors.ts";
+import { initializeBrowser } from "../../src/utils/browserUtils.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();

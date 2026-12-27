@@ -7,14 +7,17 @@ import {
   expect,
   test,
 } from "vitest";
-import { EventNotFoundError, SourceUnavailableError } from "../errors.ts";
+import {
+  EventNotFoundError,
+  SourceUnavailableError,
+} from "../../src/errors.ts";
 import {
   launchTestBrowser,
   openFakeSite,
   type FakeSite,
-} from "../testing/fakeSite.ts";
-import { eventListPage, htmlPage, type FakeEvent } from "../testing/pages.ts";
-import { getStreamUrls } from "./searchUtils.ts";
+} from "../support/fakeSite.ts";
+import { eventListPage, htmlPage, type FakeEvent } from "../support/pages.ts";
+import { getStreamUrls } from "../../src/utils/searchUtils.ts";
 
 const FRONT_PAGE = "http://www.rojadirecta.eu/";
 

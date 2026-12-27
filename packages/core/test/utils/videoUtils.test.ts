@@ -1,11 +1,11 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { BrowserClosedError, StreamNotFoundError } from "../errors.ts";
+import { BrowserClosedError, StreamNotFoundError } from "../../src/errors.ts";
 import {
   launchTestBrowser,
   openFakeSite,
   type FakeSite,
-} from "../testing/fakeSite.ts";
+} from "../support/fakeSite.ts";
 import {
   framePage,
   gatedVideoPage,
@@ -13,12 +13,12 @@ import {
   lateVideoPage,
   popupScript,
   videoPage,
-} from "../testing/pages.ts";
+} from "../support/pages.ts";
 import {
   findVideoWithQuality,
   type FoundVideo,
   type StreamSearch,
-} from "./videoUtils.ts";
+} from "../../src/utils/videoUtils.ts";
 
 const REFERER = "http://www.rojadirecta.eu/";
 const LINK_A = "http://stream-a.test/live";

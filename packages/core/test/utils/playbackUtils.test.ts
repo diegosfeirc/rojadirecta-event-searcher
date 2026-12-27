@@ -7,14 +7,14 @@ import {
   expect,
   test,
 } from "vitest";
-import { PlaybackError } from "../errors.ts";
+import { PlaybackError } from "../../src/errors.ts";
 import {
   launchTestBrowser,
   openFakeSite,
   type FakeSite,
-} from "../testing/fakeSite.ts";
-import { videoPage } from "../testing/pages.ts";
-import { playVideo, waitUntilClosed } from "./playbackUtils.ts";
+} from "../support/fakeSite.ts";
+import { videoPage } from "../support/pages.ts";
+import { playVideo, waitUntilClosed } from "../../src/utils/playbackUtils.ts";
 
 const STREAM = "http://stream.test/live";
 

@@ -15,20 +15,23 @@ import {
   SourceUnavailableError,
   PlaybackError,
   StreamNotFoundError,
-} from "../errors.ts";
+} from "../../src/errors.ts";
 import {
   launchTestBrowser,
   openFakeSite,
   type FakeSite,
-} from "../testing/fakeSite.ts";
+} from "../support/fakeSite.ts";
 import {
   eventListPage,
   gatedVideoPage,
   htmlPage,
   videoPage,
-} from "../testing/pages.ts";
-import { searchAndFindVideo, watchEvent } from "./eventService.ts";
-import type { FoundVideo } from "../utils/videoUtils.ts";
+} from "../support/pages.ts";
+import {
+  searchAndFindVideo,
+  watchEvent,
+} from "../../src/services/eventService.ts";
+import type { FoundVideo } from "../../src/utils/videoUtils.ts";
 
 const FRONT_PAGE = "http://www.rojadirecta.eu/";
 const EVENT = "Albany - Syracuse";
