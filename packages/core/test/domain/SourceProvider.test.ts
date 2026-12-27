@@ -46,6 +46,8 @@ test("stops with the reason of the signal", async () => {
   provider.listEvents.mockImplementationOnce(
     (_range, { signal } = {}) =>
       new Promise((_resolve, reject) => {
+        // An abort that already happened would never reach the listener.
+        signal?.throwIfAborted();
         signal?.addEventListener("abort", () => reject(signal.reason as Error));
       }),
   );

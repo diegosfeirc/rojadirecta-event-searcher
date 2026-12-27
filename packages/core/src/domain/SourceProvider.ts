@@ -17,8 +17,8 @@ export interface RequestOptions {
  * Rules for each implementation:
  * - If it cannot read the site, it rejects with an error. `[]` means "I read it
  *   and there was nothing", so an outage never looks like a day without matches.
- * - Honoring `signal` is mandatory: it stops the work and rejects with
- *   `signal.reason`.
+ * - Honoring `signal` is mandatory, even if it was already aborted: it stops
+ *   the work and rejects with `signal.reason`.
  * - `getStreams` uses only the references of its own source in `event.sources`.
  * - The range filters by start time, so whoever wants matches that are already
  *   live must ask from some hours earlier.
