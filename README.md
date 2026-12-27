@@ -1,6 +1,6 @@
 # Rojadirecta Event-Searcher (Work in Progress)
 
-[![CI](https://github.com/diegosfeirc/rojadirecta-event-searcher/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/diegosfeirc/rojadirecta-event-searcher/actions/workflows/ci.yml)
+[![Deploy prod](https://github.com/diegosfeirc/rojadirecta-event-searcher/actions/workflows/deploy-prod.yml/badge.svg?branch=main&event=push)](https://github.com/diegosfeirc/rojadirecta-event-searcher/actions/workflows/deploy-prod.yml)
 
 A scraper to quickly and efficiently search for sports event streams on Rojadirecta, using filters for video quality, playback, and language, avoiding annoying ads.
 
@@ -50,12 +50,13 @@ Run them from the repository root:
 - `pnpm format:check` fails if any file is not formatted. CI runs it.
 - `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. The core tests drive a real headless Chromium, so install it first (see above). They never reach the network. Filter with `pnpm test --project @event-searcher/core`.
 - `pnpm test:watch` does the same in watch mode. Core is built only at startup, so restart it to test the worker against core changes.
+- `pnpm --filter @event-searcher/web e2e` runs the Playwright smoke test of the web app: it builds and starts the app, or tests a deployment when `BASE_URL` is set. Install Chromium first with `pnpm --filter @event-searcher/web exec playwright install chromium`.
 
 To keep `git blame` useful after the formatting commit, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. GitHub applies that file on its own.
 
-### Continuous integration
+### Continuous integration and deploys
 
-The `CI` workflow runs on every pull request and on pushes to `main` and `development`. Its single `verify` job runs lint, format check, typecheck, tests and build, and installs the headless Chromium shell before the tests. The ruleset in `.github/rulesets/protected-branches.json` makes `verify` required and allows only merge commits on those two branches. GitHub does not read that file on its own: after editing it, run `gh api -X PUT repos/diegosfeirc/rojadirecta-event-searcher/rulesets/<id> --input .github/rulesets/protected-branches.json`. `gh ruleset list` shows the id.
+The `CI` workflow runs on every pull request. Its single `verify` job runs lint, format check, typecheck, tests and build. Merging to `development` or `main` runs `verify` again and then deploys to Vercel. The branches, the environments, the rulesets and the rollback are in [docs/workflow.md](docs/workflow.md).
 
 ### Layout
 
@@ -72,4 +73,4 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
   - `src/errors.ts`: the typed errors.
   - `test/`: the tests, with the fake site and the page builders they share in `test/support/`.
 - `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
-- `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`.
+- `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`, and the e2e tests in `test/e2e/`.
