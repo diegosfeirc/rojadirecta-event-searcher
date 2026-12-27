@@ -6,6 +6,6 @@ export default defineProject({
   resolve: { tsconfigPaths: true },
   test: {
     environment: "jsdom",
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["./test/setup.ts"],
   },
 });

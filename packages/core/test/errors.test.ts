@@ -7,7 +7,7 @@ import {
   ScraperError,
   SourceUnavailableError,
   StreamNotFoundError,
-} from "./errors.ts";
+} from "../src/errors.ts";
 
 test("every error is a ScraperError with its own name", () => {
   const errors = [

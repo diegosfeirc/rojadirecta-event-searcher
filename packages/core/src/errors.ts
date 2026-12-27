@@ -65,3 +65,9 @@ export class StreamNotFoundError extends ScraperError {
 export class PlaybackError extends ScraperError {
   override name = "PlaybackError";
 }
+
+/** First line of an error message: Playwright appends a multi-line call log. */
+export const describeFailure = (error: unknown): string =>
+  error instanceof Error
+    ? (error.message.split("\n")[0] ?? error.message)
+    : "unknown error";
