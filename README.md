@@ -46,9 +46,9 @@ Run them from the repository root:
 - `pnpm lint` runs ESLint with type-aware rules and fails on any warning. It builds core and generates the web route types first, so it works on a fresh clone.
 - `pnpm typecheck` runs `tsc --noEmit` in every workspace, after the same preparation as `pnpm lint`.
 - `pnpm format` formats the whole repository with Prettier.
-- `pnpm format:check` fails if any file is not formatted. Use it in CI.
+- `pnpm format:check` fails if any file is not formatted. CI runs it.
 - `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. Filter with `pnpm test --project @event-searcher/core`.
-- `pnpm test:watch` does the same in watch mode.
+- `pnpm test:watch` does the same in watch mode. Core is built only at startup, so restart it to test the worker against core changes.
 
 To keep `git blame` useful after the formatting commit, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. GitHub applies that file on its own.
 
