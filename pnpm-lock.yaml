@@ -183,9 +183,15 @@ settings:
 
 catalogs:
   default:
+    '@playwright/test':
+      specifier: ^1.66.1
+      version: 1.66.1
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
+    playwright:
+      specifier: ^1.66.1
+      version: 1.66.1
     typescript:
       specifier: ~6.0.3
       version: 6.0.3
@@ -226,7 +232,7 @@ importers:
     dependencies:
       next:
         specifier: ^16.5.3
-        version: 16.5.3(@babel/core@7.29.21)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.3(@babel/core@7.29.21)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -234,6 +240,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.66.1
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -281,7 +290,7 @@ importers:
   packages/core:
     dependencies:
       playwright:
-        specifier: ^1.66.1
+        specifier: 'catalog:'
         version: 1.66.1
     devDependencies:
       '@types/node':
@@ -783,6 +792,11 @@ packages:
 
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
+
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.6.0':
     resolution: {integrity: sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==}
@@ -3051,6 +3065,10 @@ snapshots:
 
   '@oxc-project/types@0.164.0': {}
 
+  '@playwright/test@1.66.1':
+    dependencies:
+      playwright: 1.66.1
+
   '@rolldown/binding-android-arm-eabi@1.6.0':
     optional: true
 
@@ -4387,7 +4405,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@16.5.3(@babel/core@7.29.21)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.3(@babel/core@7.29.21)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.3
       '@next/safe-image-optimization': 0.0.5
@@ -4407,6 +4425,7 @@ snapshots:
       '@next/swc-linux-x64-musl': 16.5.3
       '@next/swc-win32-arm64-msvc': 16.5.3
       '@next/swc-win32-x64-msvc': 16.5.3
+      '@playwright/test': 1.66.1
       sharp: 0.35.6(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@babel/core'

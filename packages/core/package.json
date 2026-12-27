@@ -21,6 +21,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "playwright": "^1.66.1"
+    "playwright": "catalog:"
   }
 }
