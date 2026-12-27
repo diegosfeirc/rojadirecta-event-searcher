@@ -5,6 +5,7 @@ import {
   EventNotFoundError,
   PlaybackError,
   ScraperError,
+  SourceTimeoutError,
   SourceUnavailableError,
   StreamNotFoundError,
 } from "../src/errors.ts";
@@ -14,6 +15,7 @@ test("every error is a ScraperError with its own name", () => {
     new BrowserLaunchError("no browser"),
     new BrowserClosedError(),
     new SourceUnavailableError("http://site.test/", "no events"),
+    new SourceTimeoutError("site-a", 30_000),
     new EventNotFoundError("A - B"),
     new StreamNotFoundError("A - B", 720, []),
     new PlaybackError("stalled"),
@@ -44,6 +46,10 @@ test("carries the data of the failure", () => {
   expect(new SourceUnavailableError("http://site.test/", "x").url).toBe(
     "http://site.test/",
   );
+  expect(new SourceTimeoutError("site-a", 30_000)).toMatchObject({
+    sourceId: "site-a",
+    timeoutMs: 30_000,
+  });
   expect(new EventNotFoundError("A - B").eventName).toBe("A - B");
   expect(notFound).toMatchObject({
     eventName: "A - B",
