@@ -14,7 +14,12 @@ const coreLayers = [
   [{ dir: "cli" }, { file: "browser.ts" }, { file: "index.ts" }], // entry points: nothing imports them
   [{ file: "watchEvent.ts" }],
   [{ file: "searchAndFindVideo.ts" }],
-  [{ dir: "sources/*" }, { dir: "streams" }, { dir: "playback" }],
+  [
+    { dir: "sources/*" },
+    { dir: "aggregator" },
+    { dir: "streams" },
+    { dir: "playback" },
+  ],
   [{ dir: "chromium" }],
   [{ dir: "domain" }, { file: "errors.ts" }],
 ];
