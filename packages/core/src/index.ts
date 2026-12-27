@@ -30,6 +30,7 @@ export {
   type Stream,
   type StreamType,
 } from "./domain/Stream.ts";
+export { rankStreams, type RankOptions } from "./ranking/rankStreams.ts";
 export {
   scoreStream,
   type ScoreOptions,

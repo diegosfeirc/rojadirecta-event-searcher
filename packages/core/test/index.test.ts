@@ -13,6 +13,7 @@ test("the root entry exports the domain, the aggregator and the ranking, and loa
     "SourceAggregator",
     "SourceTimeoutError",
     "createEventId",
+    "rankStreams",
     "scoreStream",
     "scoringPreferencesSchema",
     "sourceIdSchema",
