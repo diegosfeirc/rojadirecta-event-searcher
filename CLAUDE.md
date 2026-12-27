@@ -35,9 +35,19 @@ the other workspaces follows them too.
   test next to the code.
 - Helpers shared by tests go in `test/support/`. `siteTest.ts` provides the
   `browser` and `site` fixtures for the tests that need Chromium.
-- Tests never reach the real network: the fake site serves everything.
+- Tests never reach the real network: the fake site serves everything. The only
+  exception is the Playwright e2e tests of `apps/web`, in `test/e2e/`, which
+  open a deployment.
 - A time limit must never decide whether a test passes or fails. Wait for the
   event itself, and keep limits generous so success returns early.
+
+## Releases
+
+How a change reaches production is in [docs/workflow.md](docs/workflow.md). For agents:
+
+- Never approve a deployment of the `prod` environment: only the owner does.
+- Never create, edit or delete a ruleset, and never merge with `--admin`.
+- Never put a secret in a log, a file or a chat.
 
 ## When in doubt
 

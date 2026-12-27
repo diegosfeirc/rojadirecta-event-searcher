@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit only advises: it does not approve, and it does not block merges.
+language: en-US
+reviews:
+  profile: chill
+  # It would rewrite the description of the PR.
+  high_level_summary: false
+  poem: false
+  auto_review:
+    # The default branch (main) is always reviewed, so [Prod] PRs are skipped
+    # by title: they only carry what was already reviewed on development.
+    base_branches:
+      - ^development$
+    ignore_title_keywords:
+      - "[Prod]"

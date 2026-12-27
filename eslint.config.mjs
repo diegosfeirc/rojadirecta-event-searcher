@@ -88,7 +88,13 @@ const coreLayerRules = coreLayers.flatMap((layer, index) =>
 );
 
 export default defineConfig([
-  globalIgnores(["**/dist/", "**/.next/", "**/next-env.d.ts"]),
+  globalIgnores([
+    "**/dist/",
+    "**/.next/",
+    "**/.vercel/",
+    "**/test-results/",
+    "**/next-env.d.ts",
+  ]),
   js.configs.recommended,
   // Before typescript-eslint: Next.js sets its own parser, which has no type information.
   {
