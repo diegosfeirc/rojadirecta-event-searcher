@@ -41,6 +41,12 @@ Run them from the repository root:
 - `pnpm build` builds core, the worker and the web app.
 - `pnpm dev` builds core, then runs the three workspaces in watch mode. The web app is served at http://localhost:3000.
 - `pnpm --filter @event-searcher/core scrape` runs the scraper once. It opens a visible browser window.
+- `pnpm lint` runs ESLint with type-aware rules and fails on any warning. It builds core and generates the web route types first, so it works on a fresh clone.
+- `pnpm typecheck` runs `tsc --noEmit` in every workspace, after the same preparation as `pnpm lint`.
+- `pnpm format` formats the whole repository with Prettier.
+- `pnpm format:check` fails if any file is not formatted. Use it in CI.
+
+To keep `git blame` useful after the formatting commit, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. GitHub applies that file on its own.
 
 ### Layout
 
