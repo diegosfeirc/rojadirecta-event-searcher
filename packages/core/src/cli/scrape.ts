@@ -9,7 +9,7 @@ const config = {
 };
 
 const run = async () => {
-  const browser = await launchBrowser(config.headless);
+  const browser = await launchBrowser({ headless: config.headless });
   try {
     // No fixed viewport, so the video follows the size of the window.
     const context = await browser.newContext({ viewport: null });

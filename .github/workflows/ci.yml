@@ -29,7 +29,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      # The full Chromium, not only the headless shell: DNS over HTTPS needs it.
       # No cache, as Playwright recommends: restoring it takes as long as downloading.
-      - run: pnpm --filter @event-searcher/core exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @event-searcher/core exec playwright install --with-deps chromium
       - run: pnpm test
       - run: pnpm build
