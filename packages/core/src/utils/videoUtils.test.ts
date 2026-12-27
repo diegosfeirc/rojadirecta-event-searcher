@@ -7,7 +7,7 @@ import {
   expect,
   test,
 } from "vitest";
-import { StreamNotFoundError } from "../errors.ts";
+import { BrowserClosedError, StreamNotFoundError } from "../errors.ts";
 import {
   launchTestBrowser,
   openFakeSite,
@@ -266,6 +266,5 @@ test("rethrows instead of moving on when the browser is closed", async () => {
 
   const failure = find([LINK_A, LINK_B], { attemptTimeoutMs: 5_000 });
 
-  await expect(failure).rejects.toThrow("The browser was closed");
-  await expect(failure).rejects.not.toBeInstanceOf(StreamNotFoundError);
+  await expect(failure).rejects.toBeInstanceOf(BrowserClosedError);
 });

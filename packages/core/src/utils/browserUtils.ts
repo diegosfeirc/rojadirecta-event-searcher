@@ -1,5 +1,10 @@
-import { chromium, type Browser } from "playwright";
-import { BrowserLaunchError } from "../errors.ts";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "playwright";
+import { BrowserClosedError, BrowserLaunchError } from "../errors.ts";
 import { describeFailure } from "./failureUtils.ts";
 
 /**
@@ -14,5 +19,17 @@ export const initializeBrowser = async (headless = true): Promise<Browser> => {
       `Chromium could not be launched (${describeFailure(error)}). Install it with: pnpm --filter @event-searcher/core exec playwright install chromium`,
       { cause: error },
     );
+  }
+};
+
+/**
+ * Opens a tab. It only fails when the browser or its window is closing.
+ * @throws BrowserClosedError
+ */
+export const openTab = async (context: BrowserContext): Promise<Page> => {
+  try {
+    return await context.newPage();
+  } catch (error) {
+    throw new BrowserClosedError({ cause: error });
   }
 };

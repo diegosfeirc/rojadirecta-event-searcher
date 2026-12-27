@@ -4,10 +4,12 @@ import {
   afterEach,
   beforeAll,
   beforeEach,
+  describe,
   expect,
   test,
 } from "vitest";
 import {
+  BrowserClosedError,
   EventNotFoundError,
   SourceUnavailableError,
   PlaybackError,
@@ -18,7 +20,12 @@ import {
   openFakeSite,
   type FakeSite,
 } from "../testing/fakeSite.ts";
-import { eventListPage, htmlPage, videoPage } from "../testing/pages.ts";
+import {
+  eventListPage,
+  gatedVideoPage,
+  htmlPage,
+  videoPage,
+} from "../testing/pages.ts";
 import { searchAndFindVideo, watchEvent } from "./eventService.ts";
 
 const FRONT_PAGE = "http://www.rojadirecta.eu/";
@@ -184,4 +191,125 @@ test("watchEvent closes the tab and rejects when the video does not start", asyn
 
   await expect(failure).rejects.toBeInstanceOf(PlaybackError);
   expect(site.context.pages()).toEqual([]);
+});
+
+describe("when the user closes the window or the browser", () => {
+  const LINK_A = "http://stream-a.test/live";
+  const LINK_B = "http://stream-b.test/live";
+  const ADS = "http://ads.test/popup";
+
+  // Link A never answers, so the search stays on it until the test acts.
+  const startSearchOnHungLink = async () => {
+    site.serve(
+      FRONT_PAGE,
+      eventListPage([{ title: EVENT, links: [LINK_A, LINK_B] }]),
+    );
+    site.hold(LINK_A, "");
+    site.serve(LINK_B, videoPage());
+    const attempts: number[] = [];
+    const search = searchAndFindVideo(site.context, EVENT, 720, {
+      attemptTimeoutMs: 5_000,
+      onAttempt: (index) => attempts.push(index),
+    });
+    const outcome = search.then(
+      (found) => found,
+      (error: unknown) => error,
+    );
+    await site.whenRequested(LINK_A);
+    const tabs = site.context.pages();
+    const linkTab = tabs.find((tab) => tab.url() !== FRONT_PAGE);
+    const resultsTab = tabs.find((tab) => tab.url() === FRONT_PAGE);
+    return { attempts, outcome, linkTab, resultsTab };
+  };
+
+  test("ends the search without opening more tabs when the results tab is closed", async () => {
+    const { attempts, outcome, resultsTab } = await startSearchOnHungLink();
+
+    await resultsTab?.close();
+
+    expect(await outcome).toBeInstanceOf(BrowserClosedError);
+    expect(attempts).toEqual([1]);
+    expect(site.context.pages()).toEqual([]);
+    expect(site.requestedUrls).not.toContain(LINK_B);
+  });
+
+  test("ends the search when the tab of the link closes before the results tab", async () => {
+    const { attempts, outcome, linkTab, resultsTab } =
+      await startSearchOnHungLink();
+
+    await Promise.all([linkTab?.close(), resultsTab?.close()]);
+
+    expect(await outcome).toBeInstanceOf(BrowserClosedError);
+    expect(attempts).toEqual([1]);
+    expect(site.context.pages()).toEqual([]);
+    expect(site.requestedUrls).not.toContain(LINK_B);
+  });
+
+  test("ends the search when the browser is closed", async () => {
+    const { attempts, outcome } = await startSearchOnHungLink();
+
+    await site.context.close();
+
+    expect(await outcome).toBeInstanceOf(BrowserClosedError);
+    expect(attempts).toEqual([1]);
+  });
+
+  test("moves on to the next link when only the tab of a link is closed", async () => {
+    const { attempts, outcome, linkTab } = await startSearchOnHungLink();
+
+    await linkTab?.close();
+
+    expect(await outcome).toMatchObject({
+      video: expect.anything() as unknown,
+    });
+    expect(attempts).toEqual([1, 2]);
+  });
+
+  test("rejects with BrowserClosedError when the browser is already closed", async () => {
+    await site.context.close();
+
+    await expect(search()).rejects.toBeInstanceOf(BrowserClosedError);
+  });
+
+  test("rejects with BrowserClosedError, not SourceUnavailableError, when the tab is closed while the front page loads", async () => {
+    site.hold(FRONT_PAGE, "");
+    const failure = search().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await site.whenRequested(FRONT_PAGE);
+
+    await site.context.pages()[0]?.close();
+
+    expect(await failure).toBeInstanceOf(BrowserClosedError);
+  });
+
+  test("closes the popups of the front page too", async () => {
+    const gate = "http://stream-a.test/gate";
+    const release = site.hold(gate, "");
+    site.serve(ADS, htmlPage("<p>ad</p>"));
+    site.serve(
+      FRONT_PAGE,
+      eventListPage(
+        [{ title: EVENT, links: [LINK_A] }],
+        `window.open(${JSON.stringify(ADS)});`,
+      ),
+    );
+    site.serve(LINK_A, gatedVideoPage(gate));
+    const found = searchAndFindVideo(site.context, EVENT, 720, {
+      attemptTimeoutMs: 5_000,
+    });
+
+    // The popup is open, then closed, while the search is still running.
+    await site.whenRequested(ADS);
+    await site.whenRequested(LINK_A);
+    await expect
+      .poll(() => site.context.pages().length, { timeout: 4_000 })
+      .toBe(2);
+    release.release();
+
+    expect(site.context.pages()).toHaveLength(2);
+    const winner = await found;
+    expect(site.context.pages()).toEqual([winner.page]);
+  });
 });

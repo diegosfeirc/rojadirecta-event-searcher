@@ -23,9 +23,12 @@ ${links.map((href, index) => renderLinkRow(`stream ${String(index + 1)}`, href))
 </tbody></table></span>
 </span>`;
 
-export const eventListPage = (events: FakeEvent[]) => `<!DOCTYPE html>
+export const eventListPage = (
+  events: FakeEvent[],
+  script = "",
+) => `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>ROJADIRECTA</title></head>
-<body>${events.map(renderEvent).join("")}</body></html>`;
+<body>${events.map(renderEvent).join("")}<script>${script}</script></body></html>`;
 
 export const htmlPage = (body = "", script = "") =>
   `<!DOCTYPE html><html><body>${body}<script>${script}</script></body></html>`;
@@ -73,6 +76,20 @@ export const videoPage = ({
     }
     ${script}`,
   );
+
+/**
+ * A 480p video that becomes 720p only after `gateUrl` answers, so that a test
+ * decides when the attempt may succeed.
+ */
+export const gatedVideoPage = (gateUrl: string, script = "") =>
+  videoPage({
+    height: 480,
+    script: `
+      fetch(${JSON.stringify(gateUrl)}).then(() => {
+        video.srcObject = streamOfHeight(720);
+      });
+      ${script}`,
+  });
 
 /** A page with a video that is added to the document only after a delay. */
 export const lateVideoPage = (delayMs: number) =>

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  BrowserClosedError,
   BrowserLaunchError,
   EventNotFoundError,
   PlaybackError,
@@ -11,6 +12,7 @@ import {
 test("every error is a ScraperError with its own name", () => {
   const errors = [
     new BrowserLaunchError("no browser"),
+    new BrowserClosedError(),
     new SourceUnavailableError("http://site.test/", "no events"),
     new EventNotFoundError("A - B"),
     new StreamNotFoundError("A - B", 720, []),
@@ -28,6 +30,7 @@ test("keeps the original error as the cause", () => {
   const cause = new Error("original");
 
   expect(new BrowserLaunchError("failed", { cause }).cause).toBe(cause);
+  expect(new BrowserClosedError({ cause }).cause).toBe(cause);
   expect(new PlaybackError("failed", { cause }).cause).toBe(cause);
   expect(
     new SourceUnavailableError("http://x/", "failed", { cause }).cause,

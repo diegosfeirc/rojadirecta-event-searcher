@@ -13,6 +13,15 @@ export class BrowserLaunchError extends ScraperError {
   override name = "BrowserLaunchError";
 }
 
+/** The user closed the window or the browser before a stream was found. */
+export class BrowserClosedError extends ScraperError {
+  override name = "BrowserClosedError";
+
+  constructor(options?: ErrorOptions) {
+    super("The browser was closed before a stream was found.", options);
+  }
+}
+
 export class SourceUnavailableError extends ScraperError {
   override name = "SourceUnavailableError";
   readonly url: string;
