@@ -1,40 +1,14 @@
-import type { Browser, ElementHandle } from "playwright";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  test,
-} from "vitest";
+import type { ElementHandle } from "playwright";
+import { expect } from "vitest";
 import { PlaybackError } from "../../src/errors.ts";
-import {
-  launchTestBrowser,
-  openFakeSite,
-  type FakeSite,
-} from "../support/fakeSite.ts";
+import type { FakeSite } from "../support/fakeSite.ts";
 import { videoPage } from "../support/pages.ts";
+import { test } from "../support/siteTest.ts";
 import { StreamPlayer } from "../../src/playback/StreamPlayer.ts";
 
 const STREAM = "http://stream.test/live";
 
-let browser: Browser;
-let site: FakeSite;
-
-beforeAll(async () => {
-  browser = await launchTestBrowser();
-});
-afterAll(async () => {
-  await browser.close();
-});
-beforeEach(async () => {
-  site = await openFakeSite(browser);
-});
-afterEach(async () => {
-  await site.close();
-});
-
-const openStream = async (script = "") => {
+const openStream = async (site: FakeSite, script = "") => {
   site.serve(STREAM, videoPage({ script }));
   const page = await site.context.newPage();
   await page.goto(STREAM);
@@ -48,16 +22,17 @@ const stateOf = (video: ElementHandle) =>
     muted: element.muted,
   }));
 
-test("unmutes the video and plays it", async () => {
-  const { page, video } = await openStream();
+test("unmutes the video and plays it", async ({ site }) => {
+  const { page, video } = await openStream(site);
 
   await new StreamPlayer(page, video).play();
 
   expect(await stateOf(video)).toEqual({ paused: false, muted: false });
 });
 
-test("reports full screen when the page allows it", async () => {
+test("reports full screen when the page allows it", async ({ site }) => {
   const { page, video } = await openStream(
+    site,
     "HTMLVideoElement.prototype.requestFullscreen = () => Promise.resolve();",
   );
 
@@ -66,8 +41,11 @@ test("reports full screen when the page allows it", async () => {
   });
 });
 
-test("keeps playing and reports no full screen when the page forbids it", async () => {
+test("keeps playing and reports no full screen when the page forbids it", async ({
+  site,
+}) => {
   const { page, video } = await openStream(
+    site,
     `HTMLVideoElement.prototype.requestFullscreen =
        () => Promise.reject(new TypeError("Fullscreen is not allowed"));`,
   );
@@ -78,8 +56,11 @@ test("keeps playing and reports no full screen when the page forbids it", async 
   expect((await stateOf(video)).paused).toBe(false);
 });
 
-test("reports no full screen when the request never settles", async () => {
+test("reports no full screen when the request never settles", async ({
+  site,
+}) => {
   const { page, video } = await openStream(
+    site,
     "HTMLVideoElement.prototype.requestFullscreen = () => new Promise(() => undefined);",
   );
 
@@ -89,8 +70,10 @@ test("reports no full screen when the request never settles", async () => {
   expect((await stateOf(video)).paused).toBe(false);
 });
 
-test("rejects with PlaybackError, not a plain error, when the tab is already closed", async () => {
-  const { page, video } = await openStream();
+test("rejects with PlaybackError, not a plain error, when the tab is already closed", async ({
+  site,
+}) => {
+  const { page, video } = await openStream(site);
   await page.close();
 
   await expect(new StreamPlayer(page, video).play()).rejects.toBeInstanceOf(
@@ -98,8 +81,9 @@ test("rejects with PlaybackError, not a plain error, when the tab is already clo
   );
 });
 
-test("rejects with PlaybackError when play() is rejected", async () => {
+test("rejects with PlaybackError when play() is rejected", async ({ site }) => {
   const { page, video } = await openStream(
+    site,
     `HTMLMediaElement.prototype.play =
        () => Promise.reject(new DOMException("blocked", "NotAllowedError"));`,
   );
@@ -110,8 +94,11 @@ test("rejects with PlaybackError when play() is rejected", async () => {
   await expect(failure).rejects.toThrow(/NotAllowedError/);
 });
 
-test("rejects with PlaybackError when play() never settles", async () => {
+test("rejects with PlaybackError when play() never settles", async ({
+  site,
+}) => {
   const { page, video } = await openStream(
+    site,
     "HTMLMediaElement.prototype.play = () => new Promise(() => undefined);",
   );
 
@@ -127,8 +114,10 @@ const stillPendingAfter = (ms: number, promise: Promise<unknown>) =>
     new Promise<boolean>((resolve) => setTimeout(() => resolve(true), ms)),
   ]);
 
-test("waitUntilClosed stays pending while the tab is open and ends when it closes", async () => {
-  const { page, video } = await openStream();
+test("waitUntilClosed stays pending while the tab is open and ends when it closes", async ({
+  site,
+}) => {
+  const { page, video } = await openStream(site);
   const closed = new StreamPlayer(page, video).waitUntilClosed();
 
   expect(await stillPendingAfter(300, closed)).toBe(true);
@@ -136,8 +125,10 @@ test("waitUntilClosed stays pending while the tab is open and ends when it close
   await expect(closed).resolves.toBeUndefined();
 });
 
-test("waitUntilClosed returns at once for a tab that is already closed", async () => {
-  const { page, video } = await openStream();
+test("waitUntilClosed returns at once for a tab that is already closed", async ({
+  site,
+}) => {
+  const { page, video } = await openStream(site);
   await page.close();
 
   await expect(
@@ -145,8 +136,10 @@ test("waitUntilClosed returns at once for a tab that is already closed", async (
   ).resolves.toBeUndefined();
 });
 
-test("waitUntilClosed rejects with PlaybackError when the tab crashes", async () => {
-  const { page, video } = await openStream();
+test("waitUntilClosed rejects with PlaybackError when the tab crashes", async ({
+  site,
+}) => {
+  const { page, video } = await openStream(site);
   const closed = new StreamPlayer(page, video).waitUntilClosed();
 
   void page.goto("chrome://crash").catch(() => undefined);

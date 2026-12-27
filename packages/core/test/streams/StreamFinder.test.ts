@@ -1,11 +1,8 @@
-import type { Browser, Page } from "playwright";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import type { Page } from "playwright";
+import { afterAll, beforeAll, expect } from "vitest";
 import { BrowserClosedError, StreamNotFoundError } from "../../src/errors.ts";
-import {
-  launchTestBrowser,
-  openFakeSite,
-  type FakeSite,
-} from "../support/fakeSite.ts";
+import { GENEROUS_LIMIT_MS } from "../support/eventFixtures.ts";
+import type { FakeSite } from "../support/fakeSite.ts";
 import {
   framePage,
   gatedVideoPage,
@@ -14,6 +11,7 @@ import {
   popupScript,
   videoPage,
 } from "../support/pages.ts";
+import { test } from "../support/siteTest.ts";
 import {
   StreamFinder,
   type FoundVideo,
@@ -25,36 +23,33 @@ const LINK_A = "http://stream-a.test/live";
 const LINK_B = "http://stream-b.test/live";
 const ADS = "http://ads.test/popup";
 
-// Generous, because success returns early. A short limit is only for links that
-// must fail, and only when nothing after them has to succeed within it.
-const GENEROUS_LIMIT_MS = 5_000;
+// A short limit is only for links that must fail, and only when nothing after
+// them has to succeed within it.
 const SHORT_LIMIT_MS = 400;
 // For attempts that must stay open while the test waits for Chromium to react.
 const GATED_LIMIT_MS = 20_000;
 // Below the limit of the attempt, whose end would close the popup anyway.
 const REACTS_WITHIN_MS = 15_000;
 
-let browser: Browser;
 const unhandledRejections: unknown[] = [];
 const recordRejection = (reason: unknown) => unhandledRejections.push(reason);
 
-beforeAll(async () => {
-  browser = await launchTestBrowser();
+beforeAll(() => {
   process.on("unhandledRejection", recordRejection);
 });
-afterAll(async () => {
+afterAll(() => {
   process.off("unhandledRejection", recordRejection);
-  await browser.close();
 });
 
 /** Runs concurrently with the other tests, each in a context of its own. */
-const siteTest = (name: string, run: (site: FakeSite) => Promise<void>) =>
-  test.concurrent(name, async () => {
-    const site = await openFakeSite(browser);
+const concurrentTest = (name: string, run: (site: FakeSite) => Promise<void>) =>
+  test.concurrent(name, async ({ site }) => {
     site.serve(ADS, htmlPage("<p>ad</p>"));
     try {
       await run(site);
     } finally {
+      // Closed before the checks, so that whatever its closing causes counts.
+      // The fixture closes it again at the end, which does nothing.
       await site.close();
     }
     expect(site.unservedRequests).toEqual([]);
@@ -86,7 +81,7 @@ const heightOf = (found: FoundVideo) =>
 
 const openTabs = (site: FakeSite): Page[] => site.context.pages();
 
-siteTest("finds the video in the page of the link", async (site) => {
+concurrentTest("finds the video in the page of the link", async (site) => {
   site.serve(LINK_A, videoPage({ height: 720 }));
 
   const found = await find(site, [LINK_A]);
@@ -96,7 +91,7 @@ siteTest("finds the video in the page of the link", async (site) => {
   expect(openTabs(site)).toEqual([found.page]);
 });
 
-siteTest("finds a video that is added to the page late", async (site) => {
+concurrentTest("finds a video that is added to the page late", async (site) => {
   site.serve(LINK_A, lateVideoPage(300));
 
   const found = await find(site, [LINK_A]);
@@ -104,26 +99,32 @@ siteTest("finds a video that is added to the page late", async (site) => {
   expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
 });
 
-siteTest("finds the video in an iframe of another origin", async (site) => {
-  site.serve(LINK_A, framePage("http://player.test/embed"));
-  site.serve("http://player.test/embed", videoPage());
+concurrentTest(
+  "finds the video in an iframe of another origin",
+  async (site) => {
+    site.serve(LINK_A, framePage("http://player.test/embed"));
+    site.serve("http://player.test/embed", videoPage());
 
-  const found = await find(site, [LINK_A]);
+    const found = await find(site, [LINK_A]);
 
-  expect(await found.video.ownerFrame()).not.toBe(found.page.mainFrame());
-  expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
-});
+    expect(await found.video.ownerFrame()).not.toBe(found.page.mainFrame());
+    expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
+  },
+);
 
-siteTest("finds the video in an iframe that is added late", async (site) => {
-  site.serve(LINK_A, framePage("http://player.test/embed", 300));
-  site.serve("http://player.test/embed", videoPage());
+concurrentTest(
+  "finds the video in an iframe that is added late",
+  async (site) => {
+    site.serve(LINK_A, framePage("http://player.test/embed", 300));
+    site.serve("http://player.test/embed", videoPage());
 
-  const found = await find(site, [LINK_A]);
+    const found = await find(site, [LINK_A]);
 
-  expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
-});
+    expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
+  },
+);
 
-siteTest(
+concurrentTest(
   "discards a 480p video and moves on to the next link",
   async (site) => {
     site.serve(LINK_A, videoPage({ height: 480 }));
@@ -143,27 +144,35 @@ siteTest(
   },
 );
 
-siteTest("accepts a video that reaches 720p after it loaded", async (site) => {
-  site.serve(LINK_A, videoPage({ height: 480, upgradeTo: 720 }));
+concurrentTest(
+  "accepts a video that reaches 720p after it loaded",
+  async (site) => {
+    site.serve(LINK_A, videoPage({ height: 480, upgradeTo: 720 }));
 
-  const found = await find(site, [LINK_A]);
+    const found = await find(site, [LINK_A]);
 
-  expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
-});
+    expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
+  },
+);
 
-siteTest("sends only the origin of the front page as referer", async (site) => {
-  const referers: (string | undefined)[] = [];
-  site.serveWith(LINK_A, async (route) => {
-    referers.push((await route.request().headerValue("referer")) ?? undefined);
-    await route.fulfill({ contentType: "text/html", body: videoPage() });
-  });
+concurrentTest(
+  "sends only the origin of the front page as referer",
+  async (site) => {
+    const referers: (string | undefined)[] = [];
+    site.serveWith(LINK_A, async (route) => {
+      referers.push(
+        (await route.request().headerValue("referer")) ?? undefined,
+      );
+      await route.fulfill({ contentType: "text/html", body: videoPage() });
+    });
 
-  await find(site, [LINK_A]);
+    await find(site, [LINK_A]);
 
-  expect(referers).toEqual([REFERER]);
-});
+    expect(referers).toEqual([REFERER]);
+  },
+);
 
-siteTest(
+concurrentTest(
   "closes a popup of the site while the attempt is still running",
   async (site) => {
     const gate = "http://stream-a.test/gate";
@@ -190,7 +199,7 @@ siteTest(
   },
 );
 
-siteTest(
+concurrentTest(
   "closes a slow popup that answers between two attempts",
   async (site) => {
     const slowAd = "http://ads.test/slow";
@@ -234,28 +243,31 @@ siteTest(
   },
 );
 
-siteTest("is not interrupted by an iframe that unmounts", async (site) => {
-  site.serve("http://ads.test/frame", htmlPage("<p>ad</p>"));
-  site.serve(
-    LINK_A,
-    videoPage({
-      height: 480,
-      upgradeTo: 720,
-      upgradeAfterMs: 600,
-      script: `
+concurrentTest(
+  "is not interrupted by an iframe that unmounts",
+  async (site) => {
+    site.serve("http://ads.test/frame", htmlPage("<p>ad</p>"));
+    site.serve(
+      LINK_A,
+      videoPage({
+        height: 480,
+        upgradeTo: 720,
+        upgradeAfterMs: 600,
+        script: `
         const ad = document.createElement("iframe");
         ad.src = "http://ads.test/frame";
         document.body.append(ad);
         setTimeout(() => ad.remove(), 200);`,
-    }),
-  );
+      }),
+    );
 
-  const found = await find(site, [LINK_A]);
+    const found = await find(site, [LINK_A]);
 
-  expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
-});
+    expect(await heightOf(found)).toBeGreaterThanOrEqual(720);
+  },
+);
 
-siteTest(
+concurrentTest(
   "gives up on a link that does not answer and tries the next one",
   async (site) => {
     site.hold(LINK_A, "");
@@ -270,7 +282,7 @@ siteTest(
   },
 );
 
-siteTest(
+concurrentTest(
   "reports every link that failed in a StreamNotFoundError",
   async (site) => {
     site.hold(LINK_A, "");
@@ -305,7 +317,7 @@ const loadedTab = async (site: FakeSite, url: string): Promise<Page> => {
   return tab;
 };
 
-siteTest(
+concurrentTest(
   "fails a link whose tab is closed during the attempt",
   async (site) => {
     site.serve(LINK_A, videoPage({ height: 480 }));
@@ -319,33 +331,39 @@ siteTest(
   },
 );
 
-siteTest("fails a link whose tab crashes during the attempt", async (site) => {
-  site.serve(LINK_A, videoPage({ height: 480 }));
-  // Linux takes about two seconds to report a crash: the limit must not win.
-  const outcome = settle(
-    find(site, [LINK_A], { attemptTimeoutMs: GATED_LIMIT_MS }),
-  );
-  const tab = await loadedTab(site, LINK_A);
+concurrentTest(
+  "fails a link whose tab crashes during the attempt",
+  async (site) => {
+    site.serve(LINK_A, videoPage({ height: 480 }));
+    // Linux takes about two seconds to report a crash: the limit must not win.
+    const outcome = settle(
+      find(site, [LINK_A], { attemptTimeoutMs: GATED_LIMIT_MS }),
+    );
+    const tab = await loadedTab(site, LINK_A);
 
-  const session = await site.context.newCDPSession(tab);
-  await session.send("Page.crash").catch(() => undefined);
+    const session = await site.context.newCDPSession(tab);
+    await session.send("Page.crash").catch(() => undefined);
 
-  expect(await outcome).toMatchObject({
-    attempts: [{ url: LINK_A, reason: "the tab crashed" }],
-  });
-});
+    expect(await outcome).toMatchObject({
+      attempts: [{ url: LINK_A, reason: "the tab crashed" }],
+    });
+  },
+);
 
-siteTest("stops closing new tabs once the search is over", async (site) => {
-  site.serve(LINK_A, videoPage());
+concurrentTest(
+  "stops closing new tabs once the search is over",
+  async (site) => {
+    site.serve(LINK_A, videoPage());
 
-  await find(site, [LINK_A]);
-  const later = await site.context.newPage();
-  await new Promise((resolve) => setTimeout(resolve, 200));
+    await find(site, [LINK_A]);
+    const later = await site.context.newPage();
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
-  expect(later.isClosed()).toBe(false);
-});
+    expect(later.isClosed()).toBe(false);
+  },
+);
 
-siteTest(
+concurrentTest(
   "rethrows instead of moving on when the browser is closed",
   async (site) => {
     site.hold(LINK_A, "");

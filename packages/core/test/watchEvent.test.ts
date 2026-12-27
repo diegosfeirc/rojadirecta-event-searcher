@@ -1,14 +1,4 @@
-import type { Browser } from "playwright";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from "vitest";
+import { describe, expect, vi } from "vitest";
 import { PlaybackError } from "../src/errors.ts";
 import { watchEvent } from "../src/watchEvent.ts";
 import {
@@ -17,30 +7,11 @@ import {
   FRONT_PAGE,
   GENEROUS_LIMIT_MS,
 } from "./support/eventFixtures.ts";
-import {
-  launchTestBrowser,
-  openFakeSite,
-  type FakeSite,
-} from "./support/fakeSite.ts";
+import type { FakeSite } from "./support/fakeSite.ts";
 import { eventListPage, videoPage } from "./support/pages.ts";
+import { test } from "./support/siteTest.ts";
 
-let browser: Browser;
-let site: FakeSite;
-
-beforeAll(async () => {
-  browser = await launchTestBrowser();
-});
-afterAll(async () => {
-  await browser.close();
-});
-beforeEach(async () => {
-  site = await openFakeSite(browser);
-});
-afterEach(async () => {
-  await site.close();
-});
-
-const serveEventWith = (streamPage: string) => {
+const serveEventWith = (site: FakeSite, streamPage: string) => {
   site.serve(
     FRONT_PAGE,
     eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
@@ -48,8 +19,10 @@ const serveEventWith = (streamPage: string) => {
   site.serve(EVENT_STREAM, streamPage);
 };
 
-test("watchEvent keeps the tab open while the video plays and ends when it is closed", async () => {
-  serveEventWith(videoPage());
+test("watchEvent keeps the tab open while the video plays and ends when it is closed", async ({
+  site,
+}) => {
+  serveEventWith(site, videoPage());
   const playing = Promise.withResolvers<void>();
   let finished = false;
 
@@ -72,8 +45,10 @@ test("watchEvent keeps the tab open while the video plays and ends when it is cl
   expect(finished).toBe(true);
 });
 
-test("watchEvent reports the progress and that the video is playing", async () => {
-  serveEventWith(videoPage());
+test("watchEvent reports the progress and that the video is playing", async ({
+  site,
+}) => {
+  serveEventWith(site, videoPage());
   const attempts: [number, number][] = [];
   const playing: boolean[] = [];
 
@@ -90,8 +65,11 @@ test("watchEvent reports the progress and that the video is playing", async () =
   expect(playing).toEqual([expect.any(Boolean)]);
 });
 
-test("watchEvent closes the tab and rejects when the video does not start", async () => {
+test("watchEvent closes the tab and rejects when the video does not start", async ({
+  site,
+}) => {
   serveEventWith(
+    site,
     videoPage({
       script:
         "HTMLMediaElement.prototype.play = () => new Promise(() => undefined);",
@@ -112,8 +90,9 @@ describe("watchEvent while the video is starting", () => {
   const CRASH_URL = "chrome://crash";
 
   // play() never settles, and tells the test when the tab got there.
-  const serveStalledPlayback = () => {
+  const serveStalledPlayback = (site: FakeSite) => {
     serveEventWith(
+      site,
       videoPage({
         script: `HTMLMediaElement.prototype.play = () => {
           fetch(${JSON.stringify(PENDING)});
@@ -125,8 +104,9 @@ describe("watchEvent while the video is starting", () => {
   };
 
   // Full screen never settles, and tells the test when the tab got there.
-  const serveStalledFullscreen = () => {
+  const serveStalledFullscreen = (site: FakeSite) => {
     serveEventWith(
+      site,
       videoPage({
         script: `HTMLVideoElement.prototype.requestFullscreen = () => {
           fetch(${JSON.stringify(PENDING)});
@@ -137,7 +117,7 @@ describe("watchEvent while the video is starting", () => {
     site.serve(PENDING, "");
   };
 
-  const watchTab = () =>
+  const watchTab = (site: FakeSite) =>
     site.context.pages().find((tab) => tab.url() === EVENT_STREAM);
 
   /** A crash must end the session; report a hang instead of waiting for the test limit. */
@@ -147,7 +127,7 @@ describe("watchEvent while the video is starting", () => {
       new Promise((resolve) => setTimeout(() => resolve("hung"), 10_000)),
     ]);
 
-  const watch = () => {
+  const watch = (site: FakeSite) => {
     const playing = vi.fn();
     const outcome = watchEvent(site.context, EVENT, 720, {
       attemptTimeoutMs: GENEROUS_LIMIT_MS,
@@ -162,23 +142,27 @@ describe("watchEvent while the video is starting", () => {
     return { outcome, playing };
   };
 
-  test("ends normally when the user closes the tab while play() is pending", async () => {
-    serveStalledPlayback();
-    const { outcome, playing } = watch();
+  test("ends normally when the user closes the tab while play() is pending", async ({
+    site,
+  }) => {
+    serveStalledPlayback(site);
+    const { outcome, playing } = watch(site);
     await site.whenRequested(PENDING);
 
-    await watchTab()?.close();
+    await watchTab(site)?.close();
 
     expect(await outcome).toBe("ended");
     expect(playing).not.toHaveBeenCalled();
   });
 
-  test("rejects with PlaybackError when the tab crashes while play() is pending", async () => {
-    serveStalledPlayback();
-    const { outcome } = watch();
+  test("rejects with PlaybackError when the tab crashes while play() is pending", async ({
+    site,
+  }) => {
+    serveStalledPlayback(site);
+    const { outcome } = watch(site);
     await site.whenRequested(PENDING);
 
-    await watchTab()
+    await watchTab(site)
       ?.goto(CRASH_URL)
       .catch(() => undefined);
 
@@ -187,12 +171,14 @@ describe("watchEvent while the video is starting", () => {
     expect(failure).toHaveProperty("message", expect.stringMatching(/crash/i));
   });
 
-  test("rejects with PlaybackError when the tab crashes while full screen is pending", async () => {
-    serveStalledFullscreen();
-    const { outcome } = watch();
+  test("rejects with PlaybackError when the tab crashes while full screen is pending", async ({
+    site,
+  }) => {
+    serveStalledFullscreen(site);
+    const { outcome } = watch(site);
     await site.whenRequested(PENDING);
 
-    await watchTab()
+    await watchTab(site)
       ?.goto(CRASH_URL)
       .catch(() => undefined);
 
@@ -201,8 +187,10 @@ describe("watchEvent while the video is starting", () => {
     expect(failure).toHaveProperty("message", expect.stringMatching(/crash/i));
   });
 
-  test("tells that the video plays, without full screen, when full screen never settles", async () => {
-    serveStalledFullscreen();
+  test("tells that the video plays, without full screen, when full screen never settles", async ({
+    site,
+  }) => {
+    serveStalledFullscreen(site);
     const playing = vi.fn();
     const outcome = watchEvent(site.context, EVENT, 720, {
       attemptTimeoutMs: GENEROUS_LIMIT_MS,
@@ -213,7 +201,7 @@ describe("watchEvent while the video is starting", () => {
       .poll(() => playing.mock.calls, { timeout: 15_000 })
       .toEqual([[{ fullscreen: false }]]);
 
-    await watchTab()?.close();
+    await watchTab(site)?.close();
     await outcome;
   });
 });

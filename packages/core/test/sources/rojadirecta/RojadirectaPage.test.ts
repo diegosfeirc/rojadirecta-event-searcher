@@ -1,56 +1,30 @@
-import type { Browser } from "playwright";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  test,
-} from "vitest";
+import { expect } from "vitest";
 import {
   EventNotFoundError,
   SourceUnavailableError,
 } from "../../../src/errors.ts";
-import {
-  launchTestBrowser,
-  openFakeSite,
-  type FakeSite,
-} from "../../support/fakeSite.ts";
+import { RojadirectaPage } from "../../../src/sources/rojadirecta/RojadirectaPage.ts";
+import { FRONT_PAGE } from "../../support/eventFixtures.ts";
+import type { FakeSite } from "../../support/fakeSite.ts";
 import {
   eventListPage,
   htmlPage,
   type FakeEvent,
 } from "../../support/pages.ts";
-import { RojadirectaPage } from "../../../src/sources/rojadirecta/RojadirectaPage.ts";
+import { test } from "../../support/siteTest.ts";
 
-const FRONT_PAGE = "http://www.rojadirecta.eu/";
-
-let browser: Browser;
-let site: FakeSite;
-
-beforeAll(async () => {
-  browser = await launchTestBrowser();
-});
-afterAll(async () => {
-  await browser.close();
-});
-beforeEach(async () => {
-  site = await openFakeSite(browser);
-});
-afterEach(async () => {
-  await site.close();
-});
-
-const openFrontPage = (html: string) => {
+const openFrontPage = (site: FakeSite, html: string) => {
   site.serve(FRONT_PAGE, html);
   return RojadirectaPage.open(site.context);
 };
 
-const openEvents = (events: FakeEvent[]) =>
-  openFrontPage(eventListPage(events));
+const openEvents = (site: FakeSite, events: FakeEvent[]) =>
+  openFrontPage(site, eventListPage(events));
 
-test("uses only the links of the requested event, even if it is not the first", async () => {
-  const frontPage = await openEvents([
+test("uses only the links of the requested event, even if it is not the first", async ({
+  site,
+}) => {
+  const frontPage = await openEvents(site, [
     { title: "Other - Team", links: ["http://other.test/1"] },
     {
       title: "Albany - Syracuse",
@@ -64,8 +38,10 @@ test("uses only the links of the requested event, even if it is not the first", 
   ]);
 });
 
-test("ignores an earlier event that has a channel with the requested name", async () => {
-  const frontPage = await openEvents([
+test("ignores an earlier event that has a channel with the requested name", async ({
+  site,
+}) => {
+  const frontPage = await openEvents(site, [
     {
       title: "Other - Team",
       channels: ["Albany - Syracuse"],
@@ -79,8 +55,10 @@ test("ignores an earlier event that has a channel with the requested name", asyn
   ]);
 });
 
-test("returns each URL once and skips links that are not http(s)", async () => {
-  const frontPage = await openEvents([
+test("returns each URL once and skips links that are not http(s)", async ({
+  site,
+}) => {
+  const frontPage = await openEvents(site, [
     {
       title: "Albany - Syracuse",
       links: ["http://a.test/1", "mailto:someone@a.test", "http://a.test/1"],
@@ -92,8 +70,12 @@ test("returns each URL once and skips links that are not http(s)", async () => {
   ]);
 });
 
-test("rejects with EventNotFoundError when no title matches", async () => {
-  const frontPage = await openEvents([{ title: "Other - Team", links: [] }]);
+test("rejects with EventNotFoundError when no title matches", async ({
+  site,
+}) => {
+  const frontPage = await openEvents(site, [
+    { title: "Other - Team", links: [] },
+  ]);
 
   const failure = frontPage.findStreamUrls("Albany - Syracuse");
 
@@ -103,8 +85,10 @@ test("rejects with EventNotFoundError when no title matches", async () => {
   });
 });
 
-test("rejects with SourceUnavailableError when the page has no events", async () => {
-  const frontPage = await openFrontPage(htmlPage("<p>Access denied</p>"));
+test("rejects with SourceUnavailableError when the page has no events", async ({
+  site,
+}) => {
+  const frontPage = await openFrontPage(site, htmlPage("<p>Access denied</p>"));
 
   const failure = frontPage.findStreamUrls("Albany - Syracuse");
 

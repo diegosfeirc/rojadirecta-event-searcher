@@ -1,13 +1,5 @@
-import type { Browser, Page } from "playwright";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from "vitest";
+import type { Page } from "playwright";
+import { describe, expect } from "vitest";
 import {
   BrowserClosedError,
   EventNotFoundError,
@@ -22,42 +14,25 @@ import {
   FRONT_PAGE,
   GENEROUS_LIMIT_MS,
 } from "./support/eventFixtures.ts";
-import {
-  launchTestBrowser,
-  openFakeSite,
-  type FakeSite,
-} from "./support/fakeSite.ts";
+import type { FakeSite } from "./support/fakeSite.ts";
 import {
   eventListPage,
   gatedVideoPage,
   htmlPage,
   videoPage,
 } from "./support/pages.ts";
+import { test } from "./support/siteTest.ts";
 
 const OTHER_STREAM = "http://other.test/live";
 
-let browser: Browser;
-let site: FakeSite;
-
-beforeAll(async () => {
-  browser = await launchTestBrowser();
-});
-afterAll(async () => {
-  await browser.close();
-});
-beforeEach(async () => {
-  site = await openFakeSite(browser);
-});
-afterEach(async () => {
-  await site.close();
-});
-
-const search = () =>
+const search = (site: FakeSite) =>
   searchAndFindVideo(site.context, EVENT, 720, {
     attemptTimeoutMs: GENEROUS_LIMIT_MS,
   });
 
-test("plays the requested event, not the first one, using only its links", async () => {
+test("plays the requested event, not the first one, using only its links", async ({
+  site,
+}) => {
   site.serve(
     FRONT_PAGE,
     eventListPage([
@@ -68,52 +43,60 @@ test("plays the requested event, not the first one, using only its links", async
   site.serve(OTHER_STREAM, videoPage());
   site.serve(EVENT_STREAM, videoPage());
 
-  const found = await search();
+  const found = await search(site);
 
   expect(found.page.url()).toBe(EVENT_STREAM);
   expect(site.unservedRequests).toEqual([]);
 });
 
-test("leaves only the winning tab open", async () => {
+test("leaves only the winning tab open", async ({ site }) => {
   site.serve(
     FRONT_PAGE,
     eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
   );
   site.serve(EVENT_STREAM, videoPage());
 
-  const found = await search();
+  const found = await search(site);
 
   expect(site.context.pages()).toEqual([found.page]);
 });
 
-test("rejects with SourceUnavailableError when the site cannot be reached", async () => {
+test("rejects with SourceUnavailableError when the site cannot be reached", async ({
+  site,
+}) => {
   site.serveWith(FRONT_PAGE, (route) => route.abort("connectionreset"));
 
-  const failure = search();
+  const failure = search(site);
 
   await expect(failure).rejects.toBeInstanceOf(SourceUnavailableError);
   await expect(failure).rejects.toMatchObject({ url: FRONT_PAGE });
   expect(site.context.pages()).toEqual([]);
 });
 
-test("rejects with SourceUnavailableError when the page has no events", async () => {
+test("rejects with SourceUnavailableError when the page has no events", async ({
+  site,
+}) => {
   site.serve(FRONT_PAGE, htmlPage("<p>Blocked by your provider</p>"));
 
-  await expect(search()).rejects.toBeInstanceOf(SourceUnavailableError);
+  await expect(search(site)).rejects.toBeInstanceOf(SourceUnavailableError);
   expect(site.context.pages()).toEqual([]);
 });
 
-test("rejects with EventNotFoundError when no event matches", async () => {
+test("rejects with EventNotFoundError when no event matches", async ({
+  site,
+}) => {
   site.serve(
     FRONT_PAGE,
     eventListPage([{ title: "Other - Team", links: [OTHER_STREAM] }]),
   );
 
-  await expect(search()).rejects.toBeInstanceOf(EventNotFoundError);
+  await expect(search(site)).rejects.toBeInstanceOf(EventNotFoundError);
   expect(site.context.pages()).toEqual([]);
 });
 
-test("rejects with StreamNotFoundError when no link has a suitable video", async () => {
+test("rejects with StreamNotFoundError when no link has a suitable video", async ({
+  site,
+}) => {
   site.serve(
     FRONT_PAGE,
     eventListPage([{ title: EVENT, links: [EVENT_STREAM] }]),
@@ -121,7 +104,7 @@ test("rejects with StreamNotFoundError when no link has a suitable video", async
   // Refused at once: a link that must fail needs no time limit to do so.
   site.serveWith(EVENT_STREAM, (route) => route.abort("connectionrefused"));
 
-  const failure = search();
+  const failure = search(site);
 
   await expect(failure).rejects.toBeInstanceOf(StreamNotFoundError);
   await expect(failure).rejects.toMatchObject({
@@ -143,7 +126,7 @@ describe("when the user closes the window or the browser", () => {
   const ADS = "http://ads.test/popup";
 
   // Link A never answers, so the search stays on it until the test acts.
-  const startSearchOnHungLink = async () => {
+  const startSearchOnHungLink = async (site: FakeSite) => {
     site.serve(
       FRONT_PAGE,
       eventListPage([{ title: EVENT, links: [LINK_A, LINK_B] }]),
@@ -166,8 +149,10 @@ describe("when the user closes the window or the browser", () => {
     return { attempts, outcome, linkTab, resultsTab };
   };
 
-  test("ends the search without opening more tabs when the results tab is closed", async () => {
-    const { attempts, outcome, resultsTab } = await startSearchOnHungLink();
+  test("ends the search without opening more tabs when the results tab is closed", async ({
+    site,
+  }) => {
+    const { attempts, outcome, resultsTab } = await startSearchOnHungLink(site);
 
     await resultsTab?.close();
 
@@ -177,9 +162,11 @@ describe("when the user closes the window or the browser", () => {
     expect(site.requestedUrls).not.toContain(LINK_B);
   });
 
-  test("ends the search when the tab of the link closes before the results tab", async () => {
+  test("ends the search when the tab of the link closes before the results tab", async ({
+    site,
+  }) => {
     const { attempts, outcome, linkTab, resultsTab } =
-      await startSearchOnHungLink();
+      await startSearchOnHungLink(site);
 
     await Promise.all([linkTab?.close(), resultsTab?.close()]);
 
@@ -189,8 +176,8 @@ describe("when the user closes the window or the browser", () => {
     expect(site.requestedUrls).not.toContain(LINK_B);
   });
 
-  test("ends the search when the browser is closed", async () => {
-    const { attempts, outcome } = await startSearchOnHungLink();
+  test("ends the search when the browser is closed", async ({ site }) => {
+    const { attempts, outcome } = await startSearchOnHungLink(site);
 
     await site.context.close();
 
@@ -198,8 +185,10 @@ describe("when the user closes the window or the browser", () => {
     expect(attempts).toEqual([1]);
   });
 
-  test("moves on to the next link when only the tab of a link is closed", async () => {
-    const { attempts, outcome, linkTab } = await startSearchOnHungLink();
+  test("moves on to the next link when only the tab of a link is closed", async ({
+    site,
+  }) => {
+    const { attempts, outcome, linkTab } = await startSearchOnHungLink(site);
 
     await linkTab?.close();
 
@@ -209,15 +198,19 @@ describe("when the user closes the window or the browser", () => {
     expect(attempts).toEqual([1, 2]);
   });
 
-  test("rejects with BrowserClosedError when the browser is already closed", async () => {
+  test("rejects with BrowserClosedError when the browser is already closed", async ({
+    site,
+  }) => {
     await site.context.close();
 
-    await expect(search()).rejects.toBeInstanceOf(BrowserClosedError);
+    await expect(search(site)).rejects.toBeInstanceOf(BrowserClosedError);
   });
 
-  test("rejects with BrowserClosedError, not SourceUnavailableError, when the tab is closed while the front page loads", async () => {
+  test("rejects with BrowserClosedError, not SourceUnavailableError, when the tab is closed while the front page loads", async ({
+    site,
+  }) => {
     site.hold(FRONT_PAGE, "");
-    const failure = search().then(
+    const failure = search(site).then(
       () => undefined,
       (error: unknown) => error,
     );
@@ -228,7 +221,7 @@ describe("when the user closes the window or the browser", () => {
     expect(await failure).toBeInstanceOf(BrowserClosedError);
   });
 
-  test("closes the popups of the front page too", async () => {
+  test("closes the popups of the front page too", async ({ site }) => {
     const gate = "http://stream-a.test/gate";
     const linkGate = site.hold(gate, "");
     // A blocking script keeps the front page loading until its popup is open.
