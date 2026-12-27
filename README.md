@@ -40,21 +40,22 @@ This repository is a pnpm monorepo.
 Run them from the repository root:
 
 - `pnpm install` installs the dependencies of every workspace.
+- `pnpm --filter @event-searcher/core exec playwright install chromium` downloads the Chromium that Playwright drives. Run it once after `pnpm install`, and again whenever Playwright is upgraded. The scraper and `pnpm test` need it.
 - `pnpm build` builds core, the worker and the web app.
 - `pnpm dev` builds core, then runs the three workspaces in watch mode. The web app is served at http://localhost:3000.
-- `pnpm --filter @event-searcher/core scrape` runs the scraper once. It opens a visible browser window.
+- `pnpm --filter @event-searcher/core scrape` runs the scraper once. It opens a visible browser window, plays the stream and ends when you close the tab. If something fails it prints one line and exits with code 1.
 - `pnpm lint` runs ESLint with type-aware rules and fails on any warning. It builds core and generates the web route types first, so it works on a fresh clone.
 - `pnpm typecheck` runs `tsc --noEmit` in every workspace, after the same preparation as `pnpm lint`.
 - `pnpm format` formats the whole repository with Prettier.
 - `pnpm format:check` fails if any file is not formatted. CI runs it.
-- `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. Filter with `pnpm test --project @event-searcher/core`.
+- `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. The core tests drive a real headless Chromium, so install it first (see above). They never reach the network. Filter with `pnpm test --project @event-searcher/core`.
 - `pnpm test:watch` does the same in watch mode. Core is built only at startup, so restart it to test the worker against core changes.
 
 To keep `git blame` useful after the formatting commit, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. GitHub applies that file on its own.
 
 ### Continuous integration
 
-The `CI` workflow runs on every pull request and on pushes to `main` and `development`. Its single `verify` job runs lint, format check, typecheck, tests and build. The ruleset in `.github/rulesets/protected-branches.json` makes `verify` required and allows only merge commits on those two branches. GitHub does not read that file on its own: after editing it, run `gh api -X PUT repos/diegosfeirc/rojadirecta-event-searcher/rulesets/<id> --input .github/rulesets/protected-branches.json`. `gh ruleset list` shows the id.
+The `CI` workflow runs on every pull request and on pushes to `main` and `development`. Its single `verify` job runs lint, format check, typecheck, tests and build, and installs the headless Chromium shell before the tests. The ruleset in `.github/rulesets/protected-branches.json` makes `verify` required and allows only merge commits on those two branches. GitHub does not read that file on its own: after editing it, run `gh api -X PUT repos/diegosfeirc/rojadirecta-event-searcher/rulesets/<id> --input .github/rulesets/protected-branches.json`. `gh ruleset list` shows the id.
 
 ### Layout
 
