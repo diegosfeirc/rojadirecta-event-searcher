@@ -1,13 +1,9 @@
 import { describe, expect, vi } from "vitest";
 import { PlaybackError } from "../src/errors.ts";
 import { watchEvent } from "../src/watchEvent.ts";
-import {
-  EVENT,
-  EVENT_STREAM,
-  FRONT_PAGE,
-  GENEROUS_LIMIT_MS,
-} from "./support/eventFixtures.ts";
+import { EVENT, EVENT_STREAM, FRONT_PAGE } from "./support/eventFixtures.ts";
 import type { FakeSite } from "./support/fakeSite.ts";
+import { GENEROUS_LIMIT_MS } from "./support/limits.ts";
 import { eventListPage, videoPage } from "./support/pages.ts";
 import { test } from "./support/siteTest.ts";
 

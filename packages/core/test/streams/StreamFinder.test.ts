@@ -1,8 +1,8 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect } from "vitest";
 import { BrowserClosedError, StreamNotFoundError } from "../../src/errors.ts";
-import { GENEROUS_LIMIT_MS } from "../support/eventFixtures.ts";
 import type { FakeSite } from "../support/fakeSite.ts";
+import { GENEROUS_LIMIT_MS } from "../support/limits.ts";
 import {
   framePage,
   gatedVideoPage,

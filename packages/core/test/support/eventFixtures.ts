@@ -2,5 +2,3 @@
 export const FRONT_PAGE = "http://www.rojadirecta.eu/";
 export const EVENT = "Albany - Syracuse";
 export const EVENT_STREAM = "http://stream.test/live";
-// Generous, because success returns early.
-export const GENEROUS_LIMIT_MS = 5_000;

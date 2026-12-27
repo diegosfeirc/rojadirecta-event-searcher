@@ -8,13 +8,9 @@ import {
 } from "../src/errors.ts";
 import { searchAndFindVideo } from "../src/searchAndFindVideo.ts";
 import type { FoundVideo } from "../src/streams/StreamFinder.ts";
-import {
-  EVENT,
-  EVENT_STREAM,
-  FRONT_PAGE,
-  GENEROUS_LIMIT_MS,
-} from "./support/eventFixtures.ts";
+import { EVENT, EVENT_STREAM, FRONT_PAGE } from "./support/eventFixtures.ts";
 import type { FakeSite } from "./support/fakeSite.ts";
+import { GENEROUS_LIMIT_MS } from "./support/limits.ts";
 import {
   eventListPage,
   gatedVideoPage,
