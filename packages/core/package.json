@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "scrape": "node src/main.ts",
+    "scrape": "node src/cli/scrape.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

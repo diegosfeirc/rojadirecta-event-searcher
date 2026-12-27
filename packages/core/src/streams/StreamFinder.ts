@@ -1,17 +1,17 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserContext, ElementHandle, Page } from "playwright";
 import {
+  isBrowserGone,
+  openTab,
+  WINDOW_CLOSE_GRACE_MS,
+} from "../chromium/tabs.ts";
+import {
   BrowserClosedError,
+  describeFailure,
   StreamNotFoundError,
   type StreamAttempt,
 } from "../errors.ts";
-import { findVideoOnPage, type AttemptOptions } from "./attemptUtils.ts";
-import { openTab } from "./browserUtils.ts";
-import {
-  describeFailure,
-  isBrowserGone,
-  WINDOW_CLOSE_GRACE_MS,
-} from "./failureUtils.ts";
+import { findVideoOnPage, type AttemptOptions } from "./StreamTab.ts";
 
 export interface StreamSearch extends AttemptOptions {
   eventName: string;

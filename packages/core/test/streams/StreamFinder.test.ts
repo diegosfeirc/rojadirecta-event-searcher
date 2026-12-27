@@ -18,7 +18,7 @@ import {
   findVideoWithQuality,
   type FoundVideo,
   type StreamSearch,
-} from "../../src/utils/videoUtils.ts";
+} from "../../src/streams/StreamFinder.ts";
 
 const REFERER = "http://www.rojadirecta.eu/";
 const LINK_A = "http://stream-a.test/live";

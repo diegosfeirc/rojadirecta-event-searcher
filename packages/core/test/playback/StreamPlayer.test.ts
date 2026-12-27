@@ -14,7 +14,7 @@ import {
   type FakeSite,
 } from "../support/fakeSite.ts";
 import { videoPage } from "../support/pages.ts";
-import { playVideo, waitUntilClosed } from "../../src/utils/playbackUtils.ts";
+import { playVideo, waitUntilClosed } from "../../src/playback/StreamPlayer.ts";
 
 const STREAM = "http://stream.test/live";
 

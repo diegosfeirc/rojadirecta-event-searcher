@@ -10,14 +10,18 @@ import {
 import {
   EventNotFoundError,
   SourceUnavailableError,
-} from "../../src/errors.ts";
+} from "../../../src/errors.ts";
 import {
   launchTestBrowser,
   openFakeSite,
   type FakeSite,
-} from "../support/fakeSite.ts";
-import { eventListPage, htmlPage, type FakeEvent } from "../support/pages.ts";
-import { getStreamUrls } from "../../src/utils/searchUtils.ts";
+} from "../../support/fakeSite.ts";
+import {
+  eventListPage,
+  htmlPage,
+  type FakeEvent,
+} from "../../support/pages.ts";
+import { getStreamUrls } from "../../../src/sources/rojadirecta/RojadirectaPage.ts";
 
 const FRONT_PAGE = "http://www.rojadirecta.eu/";
 

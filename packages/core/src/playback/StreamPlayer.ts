@@ -1,6 +1,5 @@
 import type { ElementHandle, Page } from "playwright";
-import { PlaybackError } from "../errors.ts";
-import { describeFailure } from "./failureUtils.ts";
+import { describeFailure, PlaybackError } from "../errors.ts";
 
 export const PLAY_TIMEOUT_MS = 15_000;
 export const FULLSCREEN_TIMEOUT_MS = 5_000;

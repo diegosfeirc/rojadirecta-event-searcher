@@ -1,6 +1,6 @@
-import { ScraperError, StreamNotFoundError } from "./errors.ts";
-import { watchEvent } from "./services/eventService.ts";
-import { initializeBrowser } from "./utils/browserUtils.ts";
+import { launchBrowser } from "../chromium/launchBrowser.ts";
+import { ScraperError, StreamNotFoundError } from "../errors.ts";
+import { watchEvent } from "../watchEvent.ts";
 
 const config = {
   eventToSearch: "Albany - Syracuse",
@@ -9,7 +9,7 @@ const config = {
 };
 
 const run = async () => {
-  const browser = await initializeBrowser(config.headless);
+  const browser = await launchBrowser(config.headless);
   try {
     // No fixed viewport, so the video follows the size of the window.
     const context = await browser.newContext({ viewport: null });
