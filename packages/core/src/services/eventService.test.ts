@@ -7,6 +7,7 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 import {
   BrowserClosedError,
@@ -311,5 +312,104 @@ describe("when the user closes the window or the browser", () => {
     expect(site.context.pages()).toHaveLength(2);
     const winner = await found;
     expect(site.context.pages()).toEqual([winner.page]);
+  });
+});
+
+describe("watchEvent while the video is starting", () => {
+  const PENDING = "http://stream.test/pending";
+  const CRASH_URL = "chrome://crash";
+
+  // play() never settles, and tells the test when the tab got there.
+  const serveStalledPlayback = () => {
+    serveEventWith(
+      videoPage({
+        script: `HTMLMediaElement.prototype.play = () => {
+          fetch(${JSON.stringify(PENDING)});
+          return new Promise(() => undefined);
+        };`,
+      }),
+    );
+    site.serve(PENDING, "");
+  };
+
+  // Full screen never settles, and tells the test when the tab got there.
+  const serveStalledFullscreen = () => {
+    serveEventWith(
+      videoPage({
+        script: `HTMLVideoElement.prototype.requestFullscreen = () => {
+          fetch(${JSON.stringify(PENDING)});
+          return new Promise(() => undefined);
+        };`,
+      }),
+    );
+    site.serve(PENDING, "");
+  };
+
+  const watchTab = () =>
+    site.context.pages().find((tab) => tab.url() === EVENT_STREAM);
+
+  const watch = () => {
+    const playing = vi.fn();
+    const outcome = watchEvent(site.context, EVENT, 720, {
+      attemptTimeoutMs: 5_000,
+      playTimeoutMs: 5_000,
+      fullscreenTimeoutMs: 5_000,
+      onPlaying: playing,
+    }).then(
+      () => "ended" as const,
+      (error: unknown) => error,
+    );
+    return { outcome, playing };
+  };
+
+  test("ends normally when the user closes the tab while play() is pending", async () => {
+    serveStalledPlayback();
+    const { outcome, playing } = watch();
+    await site.whenRequested(PENDING);
+
+    await watchTab()?.close();
+
+    expect(await outcome).toBe("ended");
+    expect(playing).not.toHaveBeenCalled();
+  });
+
+  test("rejects with PlaybackError when the tab crashes while play() is pending", async () => {
+    serveStalledPlayback();
+    const { outcome } = watch();
+    await site.whenRequested(PENDING);
+
+    await watchTab()
+      ?.goto(CRASH_URL)
+      .catch(() => undefined);
+
+    expect(await outcome).toBeInstanceOf(PlaybackError);
+  });
+
+  test("rejects with PlaybackError when the tab crashes while full screen is pending", async () => {
+    serveStalledFullscreen();
+    const { outcome } = watch();
+    await site.whenRequested(PENDING);
+
+    await watchTab()
+      ?.goto(CRASH_URL)
+      .catch(() => undefined);
+
+    expect(await outcome).toBeInstanceOf(PlaybackError);
+  });
+
+  test("tells that the video plays, without full screen, when full screen never settles", async () => {
+    serveStalledFullscreen();
+    const playing = vi.fn();
+    const outcome = watchEvent(site.context, EVENT, 720, {
+      attemptTimeoutMs: 5_000,
+      fullscreenTimeoutMs: 200,
+      onPlaying: playing,
+    });
+    await expect
+      .poll(() => playing.mock.calls, { timeout: 4_000 })
+      .toEqual([[{ fullscreen: false }]]);
+
+    await watchTab()?.close();
+    await outcome;
   });
 });

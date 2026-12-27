@@ -74,6 +74,24 @@ test("keeps playing and reports no full screen when the page forbids it", async 
   expect((await stateOf(video)).paused).toBe(false);
 });
 
+test("reports no full screen when the request never settles", async () => {
+  const { page, video } = await openStream(
+    "HTMLVideoElement.prototype.requestFullscreen = () => new Promise(() => undefined);",
+  );
+
+  await expect(
+    playVideo(page, video, { fullscreenTimeoutMs: 200 }),
+  ).resolves.toEqual({ fullscreen: false });
+  expect((await stateOf(video)).paused).toBe(false);
+});
+
+test("rejects with PlaybackError, not a plain error, when the tab is already closed", async () => {
+  const { page, video } = await openStream();
+  await page.close();
+
+  await expect(playVideo(page, video)).rejects.toBeInstanceOf(PlaybackError);
+});
+
 test("rejects with PlaybackError when play() is rejected", async () => {
   const { page, video } = await openStream(
     `HTMLMediaElement.prototype.play =
@@ -91,7 +109,7 @@ test("rejects with PlaybackError when play() never settles", async () => {
     "HTMLMediaElement.prototype.play = () => new Promise(() => undefined);",
   );
 
-  const failure = playVideo(page, video, 200);
+  const failure = playVideo(page, video, { playTimeoutMs: 200 });
 
   await expect(failure).rejects.toBeInstanceOf(PlaybackError);
   await expect(failure).rejects.toThrow(/within 200 ms/);
