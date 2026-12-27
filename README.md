@@ -69,7 +69,7 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.
-  - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder, so it never loads Playwright.
+  - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder of core, and a test checks that the root entry never loads Playwright.
   - `src/errors.ts`: the typed errors.
   - `test/`: the tests, with the fake site, the page builders and the `FakeProvider` they share in `test/support/`.
 - `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
