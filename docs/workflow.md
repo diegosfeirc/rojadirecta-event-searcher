@@ -50,7 +50,7 @@ gh secret set VERCEL_TOKEN --env dev
 gh secret set VERCEL_TOKEN --env prod
 ```
 
-A token is limited to a project, not to an environment: the dev token could also publish to production. What protects production is that `prod` accepts only `main`.
+A token is limited to a project, not to an environment, so the dev token could also publish to production without the approval. This risk is accepted: the token reaches only the steps of `deploy-dev.yml` that call Vercel, never the build, and that workflow only runs code merged through a PR. Separating them for real needs a second Vercel project.
 
 The bypass secret is made in the project settings of Vercel (Deployment Protection, Protection Bypass for Automation). It lets the tests open protected deployments. Set it the same way, with `gh secret set VERCEL_AUTOMATION_BYPASS_SECRET --env <env>`.
 
@@ -85,7 +85,7 @@ gh api -X PUT repos/diegosfeirc/rojadirecta-event-searcher/rulesets/<id> \
 
 ## The e2e tests
 
-`apps/web/test/e2e/` holds the Playwright tests. With `BASE_URL` they test a deployment and send the bypass secret. Without it they build and start the app on this machine:
+`apps/web/test/e2e/` holds the Playwright tests. With `BASE_URL` they test a deployment and send the bypass secret. Without it they build and start the app on this machine, so port 3000 must be free (stop `pnpm dev` first):
 
 ```sh
 pnpm --filter @event-searcher/web exec playwright install chromium   # once
@@ -103,8 +103,10 @@ CodeRabbit reviews PRs to `development` and only advises: it does not approve an
 Run these from your own terminal, after `vercel login`, with the CLI version of `.github/actions/vercel-deploy/action.yml`:
 
 ```sh
-pnpm dlx vercel@<version> rollback
+pnpm dlx vercel@<version> rollback <previous-deployment-url>
 pnpm dlx vercel@<version> promote <deployment-url>   # to undo the rollback
 ```
+
+The previous URL is in the "Publish the deployment" step of the last good `Deploy prod` run. Do not take it from the list in Vercel, which also shows versions that failed their smoke test and were never published. Without a URL, `rollback` only prints a status and changes nothing.
 
 On Hobby, a rollback only goes back to the previous production deployment. For anything older, open a PR that reverts the change.
