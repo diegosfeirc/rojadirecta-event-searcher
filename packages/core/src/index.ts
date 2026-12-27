@@ -1,4 +1,13 @@
 export {
+  SourceAggregator,
+  type AggregatedEvents,
+  type AggregatedSource,
+  type AggregatedStreams,
+  type AggregatorOptions,
+  type SourceRun,
+} from "./aggregator/SourceAggregator.ts";
+export type { SameEventRule } from "./aggregator/isSameEvent.ts";
+export {
   sourceIdSchema,
   sourceReferenceSchema,
   type SourceReference,
@@ -21,3 +30,4 @@ export {
   type Stream,
   type StreamType,
 } from "./domain/Stream.ts";
+export { SourceTimeoutError } from "./errors.ts";

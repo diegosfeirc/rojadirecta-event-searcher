@@ -32,6 +32,22 @@ export class SourceUnavailableError extends ScraperError {
   }
 }
 
+/** A source was still working when its time ran out. */
+export class SourceTimeoutError extends ScraperError {
+  override name = "SourceTimeoutError";
+  readonly sourceId: string;
+  readonly timeoutMs: number;
+
+  constructor(sourceId: string, timeoutMs: number, options?: ErrorOptions) {
+    super(
+      `Source "${sourceId}" did not answer within ${timeoutMs} ms.`,
+      options,
+    );
+    this.sourceId = sourceId;
+    this.timeoutMs = timeoutMs;
+  }
+}
+
 export class EventNotFoundError extends ScraperError {
   override name = "EventNotFoundError";
   readonly eventName: string;
