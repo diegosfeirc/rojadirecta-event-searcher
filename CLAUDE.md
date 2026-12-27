@@ -9,7 +9,8 @@ These rules apply to `packages/core`, where the code lives today. New code of
 the other workspaces follows them too.
 
 - Group code by domain in folders (`chromium/`, `streams/`, `playback/`). Never
-  create `utils/`, `helpers/` or `common/`.
+  create `utils/`, `helpers/` or `common/`. The folders are flat: a topic that
+  outgrows its folder gets its own, not a subfolder.
 - A file with one main export is named after it (`StreamTab.ts` holds
   `StreamTab`). A file with several exports is named after its single topic
   (`tabs.ts`, `errors.ts`). Classes use PascalCase file names, functions camelCase.

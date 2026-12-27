@@ -7,7 +7,8 @@ import tseslint from "typescript-eslint";
 /**
  * Import layers of packages/core/src, from the top. A file may import only from
  * the layers below it, and the units of one layer never import each other.
- * A unit is a folder (`sources/*` is one level deeper) or a loose file.
+ * A unit is a loose file or a flat folder: `sources/*` is one level deeper, and
+ * no unit has subfolders.
  */
 const coreLayers = [
   [{ dir: "cli" }, { file: "browser.ts" }], // entry points: nothing imports them
@@ -17,6 +18,9 @@ const coreLayers = [
   [{ dir: "chromium" }],
   [{ file: "errors.ts" }],
 ];
+
+/** Regex source of the start of an import of our own code, by path or by package name. */
+const OWN_CODE = "(?:\\.|@event-searcher/)";
 
 const nameOf = (unit) => unit.dir ?? unit.file;
 
@@ -49,7 +53,7 @@ const layerRule = (unit, lowerUnits) => {
         {
           patterns: [
             {
-              regex: `^(?!(?:${allowed.join("|")})$)\\.`,
+              regex: `^(?!(?:${allowed.join("|")})$)${OWN_CODE}`,
               message: `${nameOf(unit)} ${rule}. See coreLayers in eslint.config.mjs.`,
             },
           ],
@@ -69,7 +73,7 @@ const unlistedRule = {
       {
         patterns: [
           {
-            regex: "^\\.",
+            regex: `^${OWN_CODE}`,
             message:
               "This file is in no layer of coreLayers, so it may not import anything. Add its file or folder to coreLayers in eslint.config.mjs.",
           },
