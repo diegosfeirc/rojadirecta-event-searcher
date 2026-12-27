@@ -60,6 +60,18 @@ test("ends the attempt at once when the user leaves, not at its time limit", asy
   expect(await failure).toEqual(new Error("the user left"));
 });
 
+test("rejects without opening the link when the user had already left", async ({
+  site,
+}) => {
+  site.serve(LINK_A, videoPage());
+  const userLeft = new AbortController();
+  userLeft.abort();
+  const tab = await openStreamTab(site, { userLeft: userLeft.signal });
+
+  await expect(tab.findVideo(LINK_A)).rejects.toThrow("the user left");
+  expect(site.requestedUrls).toEqual([]);
+});
+
 test("cancels the timer of the attempt when it ends", async ({ site }) => {
   // No other timer has this duration: Playwright creates timers of its own.
   const attemptTimeoutMs = 20_123;
