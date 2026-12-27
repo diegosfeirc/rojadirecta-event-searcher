@@ -1,10 +1,17 @@
 import type { BrowserContext, Page } from "playwright";
+import { BrowserClosedError } from "../errors.ts";
 
-/** First line of an error message: Playwright appends a multi-line call log. */
-export const describeFailure = (error: unknown): string =>
-  error instanceof Error
-    ? (error.message.split("\n")[0] ?? error.message)
-    : "unknown error";
+/**
+ * Opens a tab. It only fails when the browser or its window is closing.
+ * @throws BrowserClosedError
+ */
+export const openTab = async (context: BrowserContext): Promise<Page> => {
+  try {
+    return await context.newPage();
+  } catch (error) {
+    throw new BrowserClosedError({ cause: error });
+  }
+};
 
 /**
  * Playwright only exports TimeoutError, so a closed browser is detected by

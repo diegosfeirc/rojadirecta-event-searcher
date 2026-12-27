@@ -59,6 +59,17 @@ The `CI` workflow runs on every pull request and on pushes to `main` and `develo
 
 ### Layout
 
-- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through the `@event-searcher/core/browser` subpath.
-- `apps/worker`: Node process that will run the scraper in the background.
-- `apps/web`: Next.js web app.
+Each workspace keeps its tests in a `test/` folder that mirrors its sources, never next to them.
+
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through the `@event-searcher/core/browser` subpath. Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
+  - `src/browser.ts` and `src/cli/`: the public API and the `scrape` command, which are the entry points.
+  - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
+  - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
+  - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
+  - `src/streams/`: tries the links of an event until one shows a video.
+  - `src/playback/`: plays the video and follows the tab until the user closes it.
+  - `src/chromium/`: launching Chromium and opening tabs.
+  - `src/errors.ts`: the typed errors.
+  - `test/`: the tests, with the fake site and the page builders they share in `test/support/`.
+- `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
+- `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`.

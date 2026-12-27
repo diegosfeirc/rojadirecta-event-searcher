@@ -7,7 +7,7 @@ afterEach(() => {
 test("starts with the core package linked", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-  await import("./index.ts");
+  await import("../src/index.ts");
 
   expect(log).toHaveBeenCalledExactlyOnceWith(
     expect.stringMatching(/^Worker ready\..*searchAndFindVideo/),

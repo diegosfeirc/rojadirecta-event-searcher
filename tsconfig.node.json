@@ -6,8 +6,8 @@
     "declaration": true,
     "sourceMap": true,
     "types": ["node"],
-    "rootDir": "${configDir}/src",
+    "rootDir": "${configDir}",
     "outDir": "${configDir}/dist"
   },
-  "include": ["${configDir}/src"]
+  "include": ["${configDir}/src", "${configDir}/test"]
 }

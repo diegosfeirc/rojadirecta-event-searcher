@@ -1,14 +1,14 @@
 import { chromium } from "playwright";
 import { afterEach, expect, test, vi } from "vitest";
-import { BrowserLaunchError } from "../errors.ts";
-import { initializeBrowser } from "./browserUtils.ts";
+import { BrowserLaunchError } from "../../src/errors.ts";
+import { launchBrowser } from "../../src/chromium/launchBrowser.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 test("launches a browser that the caller must close", async () => {
-  const browser = await initializeBrowser(true);
+  const browser = await launchBrowser(true);
 
   expect(browser.isConnected()).toBe(true);
   await browser.close();
@@ -18,7 +18,7 @@ test("rejects with BrowserLaunchError and a hint when Chromium is missing", asyn
   const cause = new Error("Executable doesn't exist at /nowhere/chrome");
   vi.spyOn(chromium, "launch").mockRejectedValue(cause);
 
-  const failure = initializeBrowser();
+  const failure = launchBrowser();
 
   await expect(failure).rejects.toBeInstanceOf(BrowserLaunchError);
   await expect(failure).rejects.toMatchObject({

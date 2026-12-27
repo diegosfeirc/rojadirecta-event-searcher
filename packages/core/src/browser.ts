@@ -1,5 +1,6 @@
-export { initializeBrowser } from "./utils/browserUtils.ts";
-export { searchAndFindVideo, watchEvent } from "./services/eventService.ts";
+export { launchBrowser } from "./chromium/launchBrowser.ts";
+export { searchAndFindVideo } from "./searchAndFindVideo.ts";
+export { watchEvent } from "./watchEvent.ts";
 export {
   BrowserClosedError,
   BrowserLaunchError,

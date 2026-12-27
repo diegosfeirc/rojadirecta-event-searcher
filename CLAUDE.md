@@ -1,0 +1,43 @@
+# Event Searcher
+
+A pnpm monorepo: `packages/core` (the scraper), `apps/worker` and `apps/web`.
+Commands, requirements and CI are in [README.md](README.md).
+
+## Code structure
+
+These rules apply to `packages/core`, where the code lives today. New code of
+the other workspaces follows them too.
+
+- Group code by domain in folders (`chromium/`, `streams/`, `playback/`). Never
+  create `utils/`, `helpers/` or `common/`. The folders are flat: a topic that
+  outgrows its folder gets its own, not a subfolder.
+- A file with one main export is named after it (`StreamTab.ts` holds
+  `StreamTab`). A file with several exports is named after its single topic
+  (`tabs.ts`, `errors.ts`). Classes use PascalCase file names, functions camelCase.
+- Use a class when there is state, a lifecycle, or several functions that share
+  the same parameters. Use a function for the rest. Never a class with only
+  static members.
+- Selectors and the layout of a website stay inside `sources/<site>/`, so that a
+  new site is a new folder.
+- A file imports only from lower layers: entry points (`cli/`, `browser.ts`),
+  `watchEvent`, `searchAndFindVideo`, then `sources/`, `streams/` and
+  `playback/` (which never import each other), `chromium/`, `errors.ts`. This
+  way a site, the search or the playback can change without touching the
+  others. ESLint enforces it: see `coreLayers` in `eslint.config.mjs`, where a
+  new file or folder of `src/` must be listed before it can import anything.
+
+## Tests
+
+- Tests live in `test/`, mirroring `src/`: `src/sources/rojadirecta/RojadirectaPage.ts`
+  is tested by `test/sources/rojadirecta/RojadirectaPage.test.ts`. Never put a
+  test next to the code.
+- Helpers shared by tests go in `test/support/`. `siteTest.ts` provides the
+  `browser` and `site` fixtures for the tests that need Chromium.
+- Tests never reach the real network: the fake site serves everything.
+- A time limit must never decide whether a test passes or fails. Wait for the
+  event itself, and keep limits generous so success returns early.
+
+## When in doubt
+
+Check the official documentation of the tool, not memory: Vitest, Playwright,
+ESLint, TypeScript and Next.js change often, and this repo uses recent versions.
