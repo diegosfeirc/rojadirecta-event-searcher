@@ -1,0 +1,58 @@
+/** One link that was tried and rejected while looking for a stream. */
+export interface StreamAttempt {
+  url: string;
+  reason: string;
+}
+
+/** Base class: every failure the scraper expects, as opposed to a bug. */
+export class ScraperError extends Error {
+  override name = "ScraperError";
+}
+
+export class BrowserLaunchError extends ScraperError {
+  override name = "BrowserLaunchError";
+}
+
+export class SourceUnavailableError extends ScraperError {
+  override name = "SourceUnavailableError";
+  readonly url: string;
+
+  constructor(url: string, reason: string, options?: ErrorOptions) {
+    super(`Rojadirecta is unavailable at ${url}: ${reason}`, options);
+    this.url = url;
+  }
+}
+
+export class EventNotFoundError extends ScraperError {
+  override name = "EventNotFoundError";
+  readonly eventName: string;
+
+  constructor(eventName: string) {
+    super(`No event matches "${eventName}".`);
+    this.eventName = eventName;
+  }
+}
+
+export class StreamNotFoundError extends ScraperError {
+  override name = "StreamNotFoundError";
+  readonly eventName: string;
+  readonly minimumQuality: number;
+  readonly attempts: readonly StreamAttempt[];
+
+  constructor(
+    eventName: string,
+    minimumQuality: number,
+    attempts: readonly StreamAttempt[],
+  ) {
+    super(
+      `No link of "${eventName}" served a ${minimumQuality}p video (${attempts.length} tried).`,
+    );
+    this.eventName = eventName;
+    this.minimumQuality = minimumQuality;
+    this.attempts = attempts;
+  }
+}
+
+export class PlaybackError extends ScraperError {
+  override name = "PlaybackError";
+}
