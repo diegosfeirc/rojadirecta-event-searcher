@@ -16,7 +16,7 @@ const coreLayers = [
   [{ file: "searchAndFindVideo.ts" }],
   [{ dir: "sources/*" }, { dir: "streams" }, { dir: "playback" }],
   [{ dir: "chromium" }],
-  [{ file: "errors.ts" }],
+  [{ dir: "domain" }, { file: "errors.ts" }],
 ];
 
 /** Regex source of the start of an import of our own code, by path or by package name. */

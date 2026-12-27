@@ -1,0 +1,95 @@
+import { expect, test } from "vitest";
+import {
+  createEventId,
+  sportsEventSchema,
+} from "../../src/domain/SportsEvent.ts";
+import { buildEvent } from "../support/domainFixtures.ts";
+
+test("accepts a match", () => {
+  const event = buildEvent();
+
+  expect(sportsEventSchema.parse(event)).toEqual(event);
+});
+
+test("accepts an event without teams or league", () => {
+  const event = {
+    id: "site-a:ufc-prelims",
+    sport: "mma",
+    title: "UFC Fight Night (Preliminaries)",
+    startsAt: new Date("2026-12-12T15:00:00Z"),
+    sources: [{ sourceId: "site-a", externalId: "ufc-prelims" }],
+  };
+
+  expect(sportsEventSchema.parse(event)).toEqual(event);
+});
+
+test("accepts several references of the same source", () => {
+  const event = buildEvent({
+    sources: [
+      { sourceId: "site-a", externalId: "1" },
+      { sourceId: "site-a", externalId: "2" },
+      { sourceId: "site-b", externalId: "x" },
+    ],
+  });
+
+  expect(sportsEventSchema.parse(event).sources).toHaveLength(3);
+});
+
+test("trims the text fields", () => {
+  const event = sportsEventSchema.parse(
+    buildEvent({
+      title: "  Albany - Syracuse ",
+      league: " Friendly ",
+      teams: [" Albany", "Syracuse  "],
+      sources: [{ sourceId: "site-a", externalId: " 42 " }],
+    }),
+  );
+
+  expect(event).toMatchObject({
+    title: "Albany - Syracuse",
+    league: "Friendly",
+    teams: ["Albany", "Syracuse"],
+    sources: [{ externalId: "42" }],
+  });
+});
+
+test.each([
+  ["no sources", { sources: [] }],
+  ["an invalid date", { startsAt: new Date("not a date") }],
+  ["a blank title", { title: "   " }],
+  ["a single team", { teams: ["Albany"] }],
+  ["three teams", { teams: ["Albany", "Syracuse", "Utica"] }],
+  ["a blank team", { teams: ["Albany", " "] }],
+  ["a blank league", { league: "" }],
+  ["a sport outside the list", { sport: "curling" }],
+  [
+    "a source id with a colon",
+    {
+      sources: [{ sourceId: "site:a", externalId: "1" }],
+    },
+  ],
+  [
+    "a source id in capitals",
+    {
+      sources: [{ sourceId: "Site-A", externalId: "1" }],
+    },
+  ],
+  [
+    "a blank external id",
+    {
+      sources: [{ sourceId: "site-a", externalId: " " }],
+    },
+  ],
+])("rejects %s", (_name, overrides) => {
+  const result = sportsEventSchema.safeParse({ ...buildEvent(), ...overrides });
+
+  expect(result.success).toBe(false);
+});
+
+test("createEventId tells apart two sources with the same external id", () => {
+  const a = createEventId({ sourceId: "site-a", externalId: "42" });
+  const b = createEventId({ sourceId: "site-b", externalId: "42" });
+
+  expect(a).toBe("site-a:42");
+  expect(a).not.toBe(b);
+});
