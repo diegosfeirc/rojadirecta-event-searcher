@@ -15,7 +15,9 @@
     "typecheck": "pnpm build:types && pnpm -r run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "pnpm build:types && eslint . --max-warnings 0"
+    "lint": "pnpm build:types && eslint . --max-warnings 0",
+    "test": "pnpm --filter @event-searcher/core build && vitest run",
+    "test:watch": "pnpm --filter @event-searcher/core build && vitest"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -24,6 +26,7 @@
     "eslint-config-prettier": "^10.2.0",
     "prettier": "3.10.3",
     "typescript": "catalog:",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.77.0",
+    "vitest": "catalog:"
   }
 }
