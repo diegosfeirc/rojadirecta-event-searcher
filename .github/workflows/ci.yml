@@ -2,8 +2,8 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main, development]
+  # The deploy workflows run it before they deploy.
+  workflow_call:
 
 permissions:
   contents: read
