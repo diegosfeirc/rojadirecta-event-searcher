@@ -107,6 +107,6 @@ pnpm dlx vercel@<version> rollback <previous-deployment-url>
 pnpm dlx vercel@<version> promote <deployment-url>   # to undo the rollback
 ```
 
-The previous URL is in the "Publish the deployment" step of the last good `Deploy prod` run. Do not take it from the list in Vercel, which also shows versions that failed their smoke test and were never published. Without a URL, `rollback` only prints a status and changes nothing.
+The previous URL is in the "Publish the deployment" step of the successful `Deploy prod` run before the one that published the current version. Do not take it from the list in Vercel, which also shows versions that failed their smoke test and were never published. Without a URL, `rollback` only prints a status and changes nothing.
 
 On Hobby, a rollback only goes back to the previous production deployment. For anything older, open a PR that reverts the change.
