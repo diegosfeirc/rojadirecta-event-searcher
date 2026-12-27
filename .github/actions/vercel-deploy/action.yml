@@ -38,28 +38,44 @@ runs:
     - if: inputs.chromium == 'true'
       shell: bash
       run: pnpm --filter @event-searcher/web exec playwright install --with-deps --only-shell chromium
-    - id: deploy
+    # From the repository root: the Root Directory of the project is apps/web.
+    - name: Pull the project settings
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
         VERCEL_CLI: ${{ steps.cli.outputs.package }}
         VERCEL_TOKEN: ${{ inputs.token }}
       run: |
-        set -euo pipefail
         if [ "$TARGET" != "preview" ] && [ "$TARGET" != "production" ]; then
           echo "::error::target must be preview or production, not '$TARGET'."
           exit 1
         fi
-
-        # From the repository root: the Root Directory of the project is apps/web.
         pnpm dlx "$VERCEL_CLI" pull --yes --environment="$TARGET"
-        # stdout of deploy is the URL and nothing else; the logs go to stderr.
+    # Without the token: the build runs code of the app and its dependencies.
+    - name: Build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERCEL_CLI: ${{ steps.cli.outputs.package }}
+      run: |
         if [ "$TARGET" = "production" ]; then
           pnpm dlx "$VERCEL_CLI" build --yes --prod
+        else
+          pnpm dlx "$VERCEL_CLI" build --yes
+        fi
+    - name: Deploy
+      id: deploy
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERCEL_CLI: ${{ steps.cli.outputs.package }}
+        VERCEL_TOKEN: ${{ inputs.token }}
+      run: |
+        # stdout of deploy is the URL and nothing else; the logs go to stderr.
+        if [ "$TARGET" = "production" ]; then
           # Staged: the caller promotes it only after the smoke test passes.
           url=$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt --prod --skip-domain)
         else
-          pnpm dlx "$VERCEL_CLI" build --yes
           url=$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt)
         fi
 
