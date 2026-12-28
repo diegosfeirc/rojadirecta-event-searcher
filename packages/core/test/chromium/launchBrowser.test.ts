@@ -1,5 +1,5 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
-import { createServer, type Server } from "node:net";
+import { rmSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Browser } from "playwright";
@@ -7,6 +7,13 @@ import { chromium } from "playwright";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BrowserLaunchError } from "../../src/errors.ts";
 import { launchBrowser } from "../../src/chromium/launchBrowser.ts";
+import { startFakeResolver } from "../support/fakeResolver.ts";
+
+// Spied by name, so a test can make one removal of a profile fail.
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return { ...actual, rmSync: vi.fn(actual.rmSync) };
+});
 
 /** Browsers and servers of the test, closed when it ends. */
 const cleanups: (() => Promise<void>)[] = [];
@@ -38,26 +45,21 @@ const launch = async (dohResolver?: string): Promise<Browser> => {
   return browser;
 };
 
-/**
- * A DNS over HTTPS "resolver" that only counts who connects to it and hangs up.
- * It never answers, so the test cannot reach the network.
- */
+/** A fake resolver that the test closes when it ends. */
 const listenAsResolver = async () => {
-  const connected = Promise.withResolvers<void>();
-  const server: Server = createServer((socket) => {
-    socket.on("error", () => undefined);
-    socket.destroy();
-    connected.resolve();
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  cleanups.push(() => new Promise((resolve) => server.close(() => resolve())));
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("The resolver did not get a port");
-  }
+  const resolver = await startFakeResolver();
+  cleanups.push(resolver.close);
+  return resolver;
+};
+
+/** The exit listeners that a launch added, which a real exit would run. */
+const exitListenersAddedBy = async (launching: () => Promise<Browser>) => {
+  const before = process.listeners("exit");
+  const browser = await launching();
   return {
-    url: `https://127.0.0.1:${String(address.port)}/dns-query`,
-    connected: connected.promise,
+    browser,
+    before,
+    added: process.listeners("exit").filter((l) => !before.includes(l)),
   };
 };
 
@@ -96,13 +98,24 @@ test("asks the given resolver for the names that the pages use", async () => {
   await navigation;
 });
 
+test("sets the secure mode, so a failing resolver never falls back to the system DNS", async () => {
+  const resolver = await listenAsResolver();
+  await launch(resolver.url);
+  const [profile] = await profilesLeft();
+
+  const localState = JSON.parse(
+    await readFile(join(scratch, profile ?? "", "Local State"), "utf8"),
+  ) as unknown;
+
+  expect(localState).toMatchObject({
+    dns_over_https: { mode: "secure", templates: resolver.url },
+  });
+});
+
 test("keeps a browser with DoH that is connected and can open contexts", async () => {
   const resolver = await listenAsResolver();
   const browser = await launch(resolver.url);
 
-  // The browser starts with an empty tab that nobody asked for.
-  const pages = browser.contexts().flatMap((context) => context.pages());
-  expect(pages).toEqual([]);
   expect(browser.isConnected()).toBe(true);
   const context = await browser.newContext();
   await expect(context.newPage()).resolves.toBeDefined();
@@ -124,13 +137,13 @@ test("removes the profile of a DoH browser when it closes", async () => {
 
 test("removes the profile when the process exits before the browser closes", async () => {
   const resolver = await listenAsResolver();
-  const before = process.listeners("exit");
-  const browser = await launch(resolver.url);
-  // Playwright adds its own listener to kill the browser, which also runs at exit.
-  const added = process.listeners("exit").filter((l) => !before.includes(l));
+  const { browser, before, added } = await exitListenersAddedBy(() =>
+    launch(resolver.url),
+  );
   expect(await profilesLeft()).toHaveLength(1);
 
   // What the process does on Ctrl+C: it does not wait for the browser.
+  // Playwright adds its own listener too, to kill the browser.
   for (const listener of added) listener(0);
 
   expect(await profilesLeft()).toEqual([]);
@@ -165,7 +178,7 @@ test("removes the profile when the launch fails, with the install hint", async (
   expect(await profilesLeft()).toEqual([]);
 });
 
-test("closes the browser and removes the profile when a step after the launch fails", async () => {
+test("closes the browser and removes the profile when Playwright gives no browser", async () => {
   const launchPersistentContext =
     chromium.launchPersistentContext.bind(chromium);
   let started: Browser | null = null;
@@ -174,10 +187,7 @@ test("closes the browser and removes the profile when a step after the launch fa
       const context = await launchPersistentContext(...args);
       started = context.browser();
       cleanups.push(() => started?.close() ?? Promise.resolve());
-      // The initial tab refuses to close.
-      vi.spyOn(context, "pages").mockReturnValue([
-        { close: () => Promise.reject(new Error("tab refused")) } as never,
-      ]);
+      vi.spyOn(context, "browser").mockReturnValue(null);
       return context;
     },
   );
@@ -189,6 +199,50 @@ test("closes the browser and removes the profile when a step after the launch fa
   const browser = started as Browser | null;
   expect(browser).not.toBeNull();
   expect(browser?.isConnected()).toBe(false);
+  expect(await profilesLeft()).toEqual([]);
+});
+
+test("keeps the launch error when the profile cannot be removed, and removes it at exit", async () => {
+  const cause = new Error("Executable doesn't exist");
+  vi.spyOn(chromium, "launchPersistentContext").mockRejectedValue(cause);
+  vi.mocked(rmSync).mockImplementationOnce(() => {
+    throw new Error("EBUSY: resource busy");
+  });
+  const before = process.listeners("exit");
+
+  const failure = launchBrowser({ dohResolver: "https://1.1.1.1/dns-query" });
+
+  await expect(failure).rejects.toMatchObject({
+    name: "BrowserLaunchError",
+    cause,
+  });
+  // Still there to try again when the process exits.
+  const added = process.listeners("exit").filter((l) => !before.includes(l));
+  expect(added).toHaveLength(1);
+  expect(await profilesLeft()).toHaveLength(1);
+  added[0]?.(0);
+  expect(await profilesLeft()).toEqual([]);
+  expect(process.listeners("exit")).toEqual(before);
+});
+
+test("does not throw when the profile cannot be removed as the browser closes", async () => {
+  const resolver = await listenAsResolver();
+  const { browser, added } = await exitListenersAddedBy(() =>
+    launch(resolver.url),
+  );
+  vi.mocked(rmSync).mockImplementationOnce(() => {
+    throw new Error("EBUSY: resource busy");
+  });
+
+  // A listener that threw would be an unhandled error and fail the run.
+  const disconnected = new Promise((resolve) =>
+    browser.once("disconnected", resolve),
+  );
+  await browser.close();
+  await disconnected;
+
+  expect(await profilesLeft()).toHaveLength(1);
+  for (const listener of added) listener(0);
   expect(await profilesLeft()).toEqual([]);
 });
 

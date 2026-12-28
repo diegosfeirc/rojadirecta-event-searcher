@@ -23,21 +23,29 @@ const writeLocalState = (profile: string, dohResolver: string) =>
 
 /**
  * A profile folder that Chromium keeps its settings in. `remove` can be called
- * any number of times, from any of the places that end the browser.
+ * any number of times, from any of the places that end the browser, and never
+ * throws.
  */
 const createProfile = async (dohResolver: string) => {
   const directory = await mkdtemp(join(tmpdir(), "event-searcher-doh-"));
   const profile = {
     directory,
     remove: () => {
-      process.off("exit", profile.remove);
-      // Synchronous, because the `exit` event cannot wait for anything.
-      rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+      try {
+        // Synchronous, because the `exit` event cannot wait for anything.
+        rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+        process.off("exit", profile.remove);
+      } catch {
+        // A folder left in the temp directory is harmless, and failing here
+        // would hide the real error or crash the process. The exit listener
+        // stays, so that the process tries once more as it ends.
+      }
     },
   };
   // Ctrl+C ends the process without closing the browser, and Playwright only
-  // removes the profiles it created itself.
-  process.once("exit", profile.remove);
+  // removes the profiles it created itself. `on`, not `once`: it must survive
+  // a removal that failed.
+  process.on("exit", profile.remove);
   try {
     await writeLocalState(directory, dohResolver);
   } catch (error) {
@@ -66,26 +74,29 @@ export const launchWithDoh = async (
       { cause: error },
     );
   }
-  let browser: Browser | null = null;
+  let context;
   try {
-    const context = await chromium.launchPersistentContext(profile.directory, {
+    context = await chromium.launchPersistentContext(profile.directory, {
       headless,
       channel: "chromium",
     });
-    browser = context.browser();
-    if (browser === null) {
-      await context.close();
-      throw new Error("Playwright gave no browser for the profile");
-    }
-    browser.once("disconnected", profile.remove);
-    // The empty tab that Chromium opens with its profile. Callers open their
-    // own contexts, and the context of the profile stays alive without it.
-    await Promise.all(context.pages().map((page) => page.close()));
-    return browser;
   } catch (error) {
-    // Chromium may be running already: close it, or it would outlive the failure.
-    await browser?.close().catch(() => undefined);
     profile.remove();
     throw launchError(error);
   }
+  const browser = context.browser();
+  if (browser === null) {
+    // Chromium is running: close it, or it would outlive the failure.
+    await context.close().catch(() => undefined);
+    profile.remove();
+    throw new BrowserLaunchError(
+      "Chromium started, but Playwright gave no browser for it.",
+    );
+  }
+  browser.once("disconnected", profile.remove);
+  // The empty tab that Chromium opens with its profile stays. Closing the last
+  // page of a persistent context makes headed Chromium exit on Linux, even with
+  // `channel: "chromium"`: https://github.com/microsoft/playwright/issues/44505
+  // The callers open their own contexts, and closing the browser ends it all.
+  return browser;
 };
