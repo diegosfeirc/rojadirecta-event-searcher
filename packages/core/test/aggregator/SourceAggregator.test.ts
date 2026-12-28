@@ -324,7 +324,7 @@ describe("sources that repeat an event", () => {
   });
 });
 
-test("gives each league one name, and leaves the unknown ones", async () => {
+test("gives each league one name and country, and leaves the unknown ones", async () => {
   const providers = buildProviders(2);
   providers[0]?.listEvents.mockResolvedValue([
     eventOf("site-0", { league: "Spanish Primera Division" }),
@@ -347,10 +347,12 @@ test("gives each league one name, and leaves the unknown ones", async () => {
     toSources(providers),
   ).listEvents(RANGE);
 
-  expect(events.map(({ league }) => league)).toEqual([
-    "LaLiga",
-    "Backyard Cup",
-    undefined,
+  expect(
+    events.map(({ league, leagueCountry }) => [league, leagueCountry]),
+  ).toEqual([
+    ["LaLiga", "ES"],
+    ["Backyard Cup", undefined],
+    [undefined, undefined],
   ]);
 });
 

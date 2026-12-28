@@ -150,7 +150,7 @@ const readEvent = (event: SportsEvent): Searchable => {
   const { sport, teams = [], title, league } = event;
   const known = [
     ...teams.map((name) => teamDirectory.find(name, sport).team),
-    league ? findLeague(league, sport) : undefined,
+    findLeague(event, sport),
   ];
   const names = [
     ...teams,

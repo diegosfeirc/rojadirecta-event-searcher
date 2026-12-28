@@ -1,6 +1,24 @@
 import { expect, test } from "vitest";
 import { leaguesBySport } from "../../src/dictionary/leagues.ts";
+import { sportsEventSchema } from "../../src/domain/SportsEvent.ts";
 import { readMarks } from "../../src/names/marks.ts";
+import { buildEvent } from "../support/domainFixtures.ts";
+
+test("no country has two leagues with one name in a sport", () => {
+  for (const leagues of Object.values(leaguesBySport)) {
+    const names = leagues.map(({ name, country }) => `${name} ${country}`);
+    expect(new Set(names).size).toBe(names.length);
+  }
+});
+
+test("every country has the format of an event", () => {
+  for (const { country } of Object.values(leaguesBySport).flat()) {
+    expect(
+      sportsEventSchema.safeParse(buildEvent({ leagueCountry: country }))
+        .success,
+    ).toBe(true);
+  }
+});
 
 const everyLeague = Object.values(leaguesBySport).flat();
 

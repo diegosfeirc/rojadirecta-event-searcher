@@ -115,7 +115,7 @@ export class SourceAggregator {
 
   /**
    * The events of every source in the range, with the same match only once and
-   * a single name for each league.
+   * a single name and country for each league.
    * Rejects only when `signal` aborts, at once and with its reason.
    */
   async listEvents(
@@ -194,10 +194,12 @@ export class SourceAggregator {
 }
 
 /** After the merge, because the rule reads the league as its source wrote it. */
-const withLeagueName = (event: SportsEvent): SportsEvent =>
-  event.league
-    ? { ...event, league: normalizeLeague(event.league, event.sport) }
+const withLeagueName = (event: SportsEvent): SportsEvent => {
+  const { league, leagueCountry, sport } = event;
+  return league
+    ? { ...event, ...normalizeLeague({ league, leagueCountry }, sport) }
     : event;
+};
 
 /**
  * Never rejects: every failure ends in the run. When `signal` aborts the call

@@ -163,6 +163,16 @@ describe("a query with two sides", () => {
   });
 });
 
+test("finds a normalized league by its country, and not its namesake", () => {
+  const german = buildEvent({ league: "Bundesliga", leagueCountry: "DE" });
+  const austrian = buildEvent({ league: "Bundesliga", leagueCountry: "AT" });
+
+  for (const query of ["bundesliga alemania", "germany", "german bundesliga"]) {
+    expect(searchEvents([austrian, german], query)).toEqual([german]);
+  }
+  expect(searchEvents([austrian, german], "bundesliga")).toHaveLength(2);
+});
+
 describe("typos", () => {
   test("short words must be exact", () => {
     const pens = match("Pens - Stars", "NHL", "ice-hockey");

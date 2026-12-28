@@ -302,6 +302,25 @@ test.for<[Sport, Listing, Listing]>([
   expect(isSameEvent(listed(sport, b), listed(sport, a))).toBe(false);
 });
 
+test("two leagues with one name are different leagues", () => {
+  const listedIn = (league: string, leagueCountry?: string) =>
+    buildEvent({ league, leagueCountry });
+
+  expect(
+    isSameEvent(listedIn("Bundesliga", "DE"), listedIn("Bundesliga", "AT")),
+  ).toBe(false);
+  expect(
+    isSameEvent(listedIn("Bundesliga", "DE"), listedIn("Austria Bundesliga")),
+  ).toBe(false);
+  expect(
+    isSameEvent(listedIn("Bundesliga", "DE"), listedIn("German Bundesliga")),
+  ).toBe(true);
+  // Nobody knows which one this is, so the league says nothing.
+  expect(
+    isSameEvent(listedIn("Bundesliga"), listedIn("Austria Bundesliga")),
+  ).toBe(true);
+});
+
 test("titles that only look alike are different events", () => {
   expect(
     isSameEvent(

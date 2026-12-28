@@ -1,3 +1,4 @@
+import type { League } from "../dictionary/leagues.ts";
 import type { SportsEvent } from "../domain/SportsEvent.ts";
 import { isCertainlySameTeam, isSimilarTeam } from "../names/compareTeams.ts";
 import { eventMarks } from "../names/eventMarks.ts";
@@ -22,8 +23,11 @@ interface EventFacts {
   title: string;
   /** Women and ages, as one text. */
   marks: string;
-  /** Only a league of the dictionary: the others are written in too many ways. */
-  league?: string;
+  /**
+   * Only a league of the dictionary: the others are written in too many ways.
+   * The league itself and not its name, which several countries may use.
+   */
+  league?: League;
 }
 
 /** Sources round or delay the start of the same match by some minutes. */
@@ -101,7 +105,7 @@ export const createSameEventRule = ({
 export const isSameEvent: SameEventRule = createSameEventRule();
 
 const readFacts = (event: SportsEvent): EventFacts => {
-  const { sport, teams, title, league } = event;
+  const { sport, teams, title } = event;
   const { women, ages } = eventMarks(event);
   return {
     teams: teams?.some(isUnknown)
@@ -112,7 +116,7 @@ const readFacts = (event: SportsEvent): EventFacts => {
         ],
     title: isUnknown(title) ? "" : lettersOf(title),
     marks: [women ? "women" : "men", ...ages].join(" "),
-    league: league && findLeague(league, sport)?.name,
+    league: findLeague(event, sport),
   };
 };
 

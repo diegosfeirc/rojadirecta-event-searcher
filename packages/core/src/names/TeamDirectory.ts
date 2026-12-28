@@ -1,10 +1,14 @@
 import { teamsBySport, type TeamAliases } from "../dictionary/teams.ts";
 import type { Sport } from "../domain/SportsEvent.ts";
-import { AliasIndex, type Aliased } from "./AliasIndex.ts";
+import { AliasIndex } from "./AliasIndex.ts";
 import { parseName } from "./parseName.ts";
 import { joinWords, type Word } from "./words.ts";
 
-export type Team = Aliased;
+export interface Team {
+  /** The usual name. */
+  name: string;
+  aliases: readonly string[];
+}
 
 /** The name of a team or player, with everything that is known about it. */
 export interface TeamName {
@@ -22,7 +26,7 @@ export class TeamDirectory {
     this.bySport = new Map(
       Object.entries(teams).map(([sport, lists]) => [
         sport,
-        new AliasIndex(lists.flatMap(toTeams), toKey),
+        new AliasIndex(lists.flatMap(toTeams), keysOf),
       ]),
     );
   }
@@ -45,10 +49,11 @@ export class TeamDirectory {
 const toTeams = (list: TeamAliases): Team[] =>
   Object.entries(list).map(([name, aliases]) => ({ name, aliases }));
 
-const toKey = (name: string) => {
-  const { words, reserveMark } = parseName(name);
-  return joinWords(words) + reserveMark;
-};
+const keysOf = ({ name, aliases }: Team) =>
+  [name, ...aliases].map((text) => {
+    const { words, reserveMark } = parseName(text);
+    return joinWords(words) + reserveMark;
+  });
 
 /** The one with the teams of `dictionary/`. */
 export const teamDirectory = new TeamDirectory(teamsBySport);

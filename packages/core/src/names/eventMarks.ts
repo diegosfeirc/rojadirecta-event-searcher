@@ -11,9 +11,10 @@ export const eventMarks = ({
   title,
   teams,
   league = "",
+  leagueCountry,
 }: SportsEvent): Marks => {
   const written = readMarks([title, ...(teams ?? []), league].join(" | "));
-  const known = findLeague(league, sport);
+  const known = findLeague({ league, leagueCountry }, sport);
   const ages = new Set(written.ages);
   if (known?.age) ages.add(known.age);
   return {

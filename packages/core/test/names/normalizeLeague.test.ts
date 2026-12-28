@@ -1,25 +1,47 @@
 import { expect, test } from "vitest";
 import { leaguesBySport } from "../../src/dictionary/leagues.ts";
 import type { Sport } from "../../src/domain/SportsEvent.ts";
-import { normalizeLeague } from "../../src/names/normalizeLeague.ts";
+import {
+  findLeague,
+  normalizeLeague,
+  type LeagueName,
+} from "../../src/names/normalizeLeague.ts";
 
-test.for<[string, string, Sport?]>([
-  ["Spain Primera Division", "LaLiga"],
-  ["Spanish Primera Division", "LaLiga"],
-  ["La Liga", "LaLiga"],
-  ["Spain LaLiga 2", "LaLiga 2"],
-  ["Spain LaLiga2", "LaLiga 2"],
-  ["Chile Primera Division", "Primera División de Chile"],
-  ["Argentina Superliga", "Primera División de Argentina"],
-  ["Argentina Liga Profesional", "Primera División de Argentina"],
-  ["German Bundesliga 3", "3. Liga de Alemania"],
-  ["Germany 3. Liga", "3. Liga de Alemania"],
-  ["Italy Primavera 1 U20", "Primavera 1 sub-20 de Italia"],
-  ["Spain Liga F femenina", "Liga F femenina"],
-  ["College Football", "NCAA", "american-football"],
-  ["College Basketball", "NCAA", "basketball"],
-])("%s is %s", ([league, expected, sport = "football"]) => {
-  expect(normalizeLeague(league, sport)).toBe(expected);
+test.for<[string, LeagueName, Sport?]>([
+  ["Spain Primera Division", { league: "LaLiga", leagueCountry: "ES" }],
+  ["Spanish Primera Division", { league: "LaLiga", leagueCountry: "ES" }],
+  ["La Liga", { league: "LaLiga", leagueCountry: "ES" }],
+  ["Spain LaLiga2", { league: "LaLiga 2", leagueCountry: "ES" }],
+  [
+    "Chile Primera Division",
+    { league: "Primera División", leagueCountry: "CL" },
+  ],
+  ["Argentina Superliga", { league: "Primera División", leagueCountry: "AR" }],
+  [
+    "Argentina Liga Profesional",
+    { league: "Primera División", leagueCountry: "AR" },
+  ],
+  [
+    "English Premier League",
+    { league: "Premier League", leagueCountry: "GB-ENG" },
+  ],
+  ["Germany Bundesliga", { league: "Bundesliga", leagueCountry: "DE" }],
+  ["Austria Bundesliga", { league: "Bundesliga", leagueCountry: "AT" }],
+  ["German Bundesliga 3", { league: "3. Liga", leagueCountry: "DE" }],
+  [
+    "Italy Primavera 1 U20",
+    { league: "Primavera 1 sub-20", leagueCountry: "IT" },
+  ],
+  ["Spain Liga F femenina", { league: "Liga F femenina", leagueCountry: "ES" }],
+  [
+    "College Football",
+    { league: "NCAA", leagueCountry: "US" },
+    "american-football",
+  ],
+  ["College Basketball", { league: "NCAA", leagueCountry: "US" }, "basketball"],
+  ["CONMEBOL Libertadores", { league: "Copa Libertadores" }],
+])("%s is %o", ([league, expected, sport = "football"]) => {
+  expect(normalizeLeague({ league }, sport)).toStrictEqual(expected);
 });
 
 test.for([
@@ -28,34 +50,70 @@ test.for([
   "Serie A",
   "Championship",
   "Premier League",
+  "Bundesliga",
+  // Only one league of the dictionary has this name, but other countries use it too.
+  "Ligue 1",
   "Women's Super League",
   "LaLiga 3",
   "Ekstraklassa",
 ])(
   "leaves %s as it is, because it is unknown or of several countries",
   (league) => {
-    expect(normalizeLeague(league, "football")).toBe(league);
+    expect(normalizeLeague({ league }, "football")).toStrictEqual({ league });
   },
 );
 
+test("the country tells apart the leagues with one name", () => {
+  expect(
+    normalizeLeague({ league: "bundesliga", leagueCountry: "DE" }, "football"),
+  ).toStrictEqual({ league: "Bundesliga", leagueCountry: "DE" });
+  expect(
+    findLeague({ league: "Bundesliga", leagueCountry: "DE" }, "football"),
+  ).not.toBe(
+    findLeague({ league: "Bundesliga", leagueCountry: "AT" }, "football"),
+  );
+});
+
+test.for<LeagueName>([
+  { league: "Bundesliga", leagueCountry: "LU" },
+  { league: "Backyard Cup", leagueCountry: "CL" },
+  // The name says Spain, so one of the two is wrong and nobody knows which.
+  { league: "Spain Primera Division", leagueCountry: "CL" },
+])("an unknown league keeps its text and country: %o", (name) => {
+  expect(normalizeLeague(name, "football")).toStrictEqual(name);
+});
+
 test("a league belongs to its sport", () => {
-  expect(normalizeLeague("Davis Cup", "football")).toBe("Davis Cup");
-  expect(normalizeLeague("Davis Cup", "tennis")).toBe("Copa Davis");
-  expect(normalizeLeague("Davis Cup", "boxing")).toBe("Davis Cup");
+  const cup = { league: "Davis Cup" };
+
+  expect(normalizeLeague(cup, "football")).toStrictEqual(cup);
+  expect(normalizeLeague(cup, "tennis")).toStrictEqual({
+    league: "Copa Davis",
+  });
+  expect(normalizeLeague(cup, "boxing")).toStrictEqual(cup);
 });
 
 const everyLeague = Object.entries(leaguesBySport).flatMap(([sport, leagues]) =>
-  leagues.map((league) => ({ sport: sport as Sport, ...league })),
+  leagues.map((league) => ({
+    sport: sport as Sport,
+    label: `${league.name} (${league.country ?? "international"})`,
+    ...league,
+  })),
 );
 
 test.for(everyLeague)(
-  "every name of $name in $sport gives that name, also twice",
-  ({ sport, name, aliases }) => {
+  "every name of $label in $sport gives that league, also twice",
+  ({ sport, name, country, aliases }) => {
+    const expected = country
+      ? { league: name, leagueCountry: country }
+      : { league: name };
     // A name that two leagues claim would stay as it is, so this also finds those.
-    for (const alias of [name, ...aliases]) {
-      const once = normalizeLeague(alias, sport);
-      expect(once).toBe(name);
-      expect(normalizeLeague(once, sport)).toBe(once);
+    for (const alias of aliases) {
+      expect(normalizeLeague({ league: alias }, sport)).toStrictEqual(expected);
+      expect(
+        normalizeLeague({ league: alias, leagueCountry: country }, sport),
+      ).toStrictEqual(expected);
     }
+    expect(normalizeLeague(expected, sport)).toStrictEqual(expected);
   },
 );
