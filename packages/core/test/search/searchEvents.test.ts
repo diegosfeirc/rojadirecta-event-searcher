@@ -182,8 +182,23 @@ describe("among all the real events", () => {
     expect(teamsOf("mali")).toEqual([]);
   });
 
-  test("la u starts with every match of Universidad de Chile", () => {
-    expect(teamsOf("la u")[0]).toBe("U. de Chile - U. La Calera");
+  test.for(["colo colo", "Colo-Colo", "colocolo"])(
+    "%s finds only Colo-Colo, and not Colombia or Colorado",
+    (query) => {
+      expect(teamsOf(query)).toEqual([
+        "Colo Colo - U. Catolica",
+        "Colo Colo - La Serena",
+        "Cobresal - Colo Colo",
+      ]);
+    },
+  );
+
+  test("la u finds only Universidad de Chile", () => {
+    expect(teamsOf("la u")).toEqual(["U. de Chile - U. La Calera"]);
+  });
+
+  test("f1 gp finds the races, because a number is not a short word", () => {
+    expect(teamsOf("f1 gp")).toContain("F1 GP Qatar Qualifying");
   });
 
   test("la liga starts with every match of LaLiga", () => {

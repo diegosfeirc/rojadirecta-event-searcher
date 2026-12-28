@@ -42,6 +42,9 @@ const IGNORED_WORDS = new Set(["vs", "v", "x", "contra", "y", "and", "at"]);
 /** Shorter words are neither guessed nor searched across several words: `lens` is not `Pens`. */
 const MIN_LONG_WORD = 5;
 
+/** Several of these, like `la u`, start words of almost any event, so they must be a whole name. */
+const SHORT_WORD = /^\p{L}{1,2}$/u;
+
 const WORD_START_SCORE = 0.9;
 
 // The values of `spread`: the query is a whole name, it is inside one name, or
@@ -55,7 +58,8 @@ const SEVERAL_NAMES = 0;
  * the best ones first. It also knows the other names of the teams and leagues
  * of the dictionary, like `la u`. An empty query gives every event.
  *
- * A word may be only the start of another one. If no event has it at all it is
+ * A word may be only the start of another one, unless every word of the query
+ * has one or two letters. If no event has it at all it is
  * probably a typo, and then the words that look like it count.
  *
  * It needs the whole dictionary, so call it from the server and not from the browser.
@@ -100,8 +104,16 @@ const readName = (text: string): Name => readWords(text).map((w) => w.text);
 const readQuery = (query: string) => {
   const words = readName(query);
   const searched = words.filter((word) => !IGNORED_WORDS.has(word));
-  return searched.length > 0 ? searched : words;
+  return joinRepeated(searched.length > 0 ? searched : words);
 };
+
+/** `colo colo` is one name: apart, both words would also fit `Colombia`. */
+const joinRepeated = (words: readonly string[]) =>
+  words.reduce<string[]>((joined, word, index) => {
+    if (word === words[index - 1]) joined.push(`${joined.pop() ?? ""}${word}`);
+    else joined.push(word);
+    return joined;
+  }, []);
 
 const readEvent = (event: SportsEvent): Searchable => {
   const { sport, teams = [], title, league } = event;
@@ -140,6 +152,9 @@ const rankEvent = (
   const query = terms.map(({ word }) => word).join("");
   if ([...names, title].some((name) => name.join("") === query)) {
     return { spread: WHOLE_NAME, score: terms.length };
+  }
+  if (terms.length > 1 && terms.every(({ word }) => SHORT_WORD.test(word))) {
+    return undefined;
   }
   const scoresIn = (name: Name) =>
     terms.map(({ word, scoreIn }) => scoreIn(word, name));
