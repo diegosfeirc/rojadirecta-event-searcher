@@ -11,6 +11,10 @@ test.for([
   "Brasileirão Feminino",
   "Première Ligue Féminine",
   "Liga MX Femenil",
+  "FC Barcelona Femení",
+  "Arsenal Ladies",
+  "Frauen-Bundesliga",
+  "Wolfsburg Damen",
 ])("reads women in %s", (text) => {
   expect(readMarks(text).women).toBe(true);
 });

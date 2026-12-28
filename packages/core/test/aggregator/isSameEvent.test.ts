@@ -229,6 +229,11 @@ test.for<[Sport, Listing, Listing]>([
   ],
   [
     "football",
+    ["Barcelona - Espanyol", "Liga F"],
+    ["Barcelona Femení - Espanyol", "Copa Catalunya"],
+  ],
+  [
+    "football",
     ["Romania - Cameroon", "FIFA U17 World Cup"],
     ["Romania U17 - Cameroon U17", "Youth"],
   ],
@@ -267,6 +272,11 @@ test.for<[Sport, Listing, Listing]>([
   ["football", ["Limache - U. Catolica"], ["Limache - U. de Chile"]],
   ["football", ["Chile - Peru"], ["Chile (W) - Peru"]],
   ["football", ["Chile - Peru"], ["Chile - Peru", "Women's Friendly Match"]],
+  [
+    "football",
+    ["Barcelona - Espanyol", "Spain Primera Division"],
+    ["Barcelona Femení - Espanyol", "Copa Catalunya"],
+  ],
   ["football", ["Chile - Peru"], ["Chile U20 - Peru U20"]],
   ["football", ["Chile U17 - Peru U17"], ["Chile U20 - Peru U20"]],
   ["football", ["Al Ahly - Al Hilal"], ["Al Ahli - Al Hilal"]],

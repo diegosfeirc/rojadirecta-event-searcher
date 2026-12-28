@@ -9,7 +9,7 @@ export interface Marks {
 
 // Both read folded text.
 const WOMEN =
-  /\(w\)|\b(?:wom[ae]ns?|ladies|femenin[oa]s?|femenil|feminin[aeo]?s?|femminile|frauen|damen)\b/g;
+  /\(w\)|\b(?:wom[ae]ns?|ladies|femenin[oa]s?|femenil|femeni|feminin[aeo]?s?|femminile|frauen|damen)\b/g;
 const AGE = /\b(?:u|sub|under)[\s-]?(\d{2})\b/g;
 
 export const readMarks = (text: string): Marks => {
