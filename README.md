@@ -56,11 +56,11 @@ To keep `git blame` useful after the formatting commit, run `git config blame.ig
 
 ### Configuration
 
-`scrape` reads its settings from environment variables. To change them, copy [.env.example](.env.example) to `.env` in the root of the repository: it lists every variable with its default and what it does. `.env` is ignored by git. A variable set in your shell wins over `.env`, and an empty one counts as not set. Node prints a notice that it did not find `.env` when you have none: it is harmless, and the defaults apply.
+`scrape` reads its settings from environment variables. To change them, copy [.env.example](.env.example) to `.env` in the root of the repository: it lists every variable with its default and what it does. `.env` is ignored by git. A variable set in your shell wins over `.env`, even an empty one: it takes the default, not the value in `.env`. Node prints a notice that it did not find `.env` when you have none: it is harmless, and the defaults apply.
 
 If a value is not valid, `scrape` prints which variables to fix, never their values, and exits with code 1 before it opens the browser.
 
-`DOH_RESOLVER` makes Chromium resolve names over HTTPS, for when your provider blocks the site by DNS. It launches the full Chromium with a temporary profile that is removed when the browser closes, and the resolver you choose sees every name the browser looks up. `SOURCES`, `SOURCE_TIMEOUT_MS` and `SOURCE_CONCURRENCY` are for the source aggregator and have no effect yet.
+`DOH_RESOLVER` makes Chromium resolve names over HTTPS, for when your provider blocks the site by DNS. It launches the full Chromium with a temporary profile that is removed when the browser closes, and the resolver you choose sees every name the browser looks up. It also opens one extra blank window, which closes when the command ends. If the resolver does not work, `scrape` reports that the site is unavailable. `SOURCES`, `SOURCE_TIMEOUT_MS` and `SOURCE_CONCURRENCY` are for the source aggregator and have no effect yet.
 
 ### Continuous integration and deploys
 

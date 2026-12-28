@@ -63,7 +63,9 @@ export const environmentSchema = z.object({
     z
       .url(HTTPS_URL)
       // Alone, z.url() accepts "https:1.1.1.1" and two URLs split by a space.
-      .regex(/^https:\/\/\S+$/, HTTPS_URL)
+      // Braces only as the `{?dns}` that ends some templates: Chromium ignores
+      // a template that is not well formed, and the names then fail to resolve.
+      .regex(/^https:\/\/[^\s{}]+(?:\{\?dns\})?$/, HTTPS_URL)
       .optional(),
   ),
   MINIMUM_QUALITY: setting(wholeNumber(WHOLE_NUMBER).default(720)),

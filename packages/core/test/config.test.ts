@@ -35,6 +35,16 @@ test("uses the current behavior when nothing is set", () => {
   });
 });
 
+test.each([
+  "https://1.1.1.1/dns-query",
+  "https://dns.google/dns-query{?dns}",
+  "https://cloudflare-dns.com/dns-query",
+])("accepts the resolver %s", (dohResolver) => {
+  expect(loadConfig({ DOH_RESOLVER: dohResolver }).dohResolver).toBe(
+    dohResolver,
+  );
+});
+
 test("converts every variable", () => {
   expect(
     loadConfig({
@@ -113,6 +123,11 @@ test.each([
   ["DOH_RESOLVER", "https:1.1.1.1"],
   ["DOH_RESOLVER", "https://a.example/dns-query https://b.example/dns-query"],
   ["DOH_RESOLVER", "not a url"],
+  ["DOH_RESOLVER", "https://127.0.0.1:8053/{dns"],
+  ["DOH_RESOLVER", "https://dns.example/dns-query{?dns"],
+  ["DOH_RESOLVER", "https://dns.example/dns-query}"],
+  ["DOH_RESOLVER", "https://dns.example/{?dns}/dns-query"],
+  ["DOH_RESOLVER", "https://dns.example/dns-query{?dns}{?dns}"],
   ["SOURCES", "rojadirecta-typo"],
   ["SOURCES", "rojadirecta,other,another"],
   ["SOURCES", "rojadirecta,rojadirecta"],
