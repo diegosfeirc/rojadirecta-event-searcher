@@ -52,6 +52,37 @@ test("completes the missing fields with the first source that has them", () => {
   ]);
 });
 
+test("takes a missing league together with its country", () => {
+  const bare = listing("site-a", {
+    league: undefined,
+    leagueCountry: undefined,
+  });
+  const german = listing("site-b", {
+    league: "Bundesliga",
+    leagueCountry: "DE",
+  });
+  const austrian = listing("site-c", {
+    league: "Bundesliga",
+    leagueCountry: "AT",
+  });
+  const rule = () => true;
+
+  expect(mergeEvents([bare, german, austrian], rule)).toMatchObject([
+    { id: "site-a:1", league: "Bundesliga", leagueCountry: "DE" },
+  ]);
+});
+
+test("never gives a league the country of another source", () => {
+  const withoutCountry = listing("site-a", { league: "Cup" });
+  const withCountry = listing("site-b", { league: "Cup", leagueCountry: "CL" });
+
+  const [merged] = mergeEvents([withoutCountry, withCountry]);
+
+  expect(merged?.sources).toHaveLength(2);
+  expect(merged?.league).toBe("Cup");
+  expect(merged?.leagueCountry).toBeUndefined();
+});
+
 test("does not change the events it receives", () => {
   const events = [
     listing("site-a", { league: undefined, startsAt: at("15:10") }),

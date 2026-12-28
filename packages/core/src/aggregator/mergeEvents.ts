@@ -14,7 +14,7 @@ interface EventGroup {
  *
  * The order of `events` is their priority: the first listing of a match gives
  * its id, title and start, and the later ones only add their sources and the
- * teams or league that are still missing.
+ * teams or league, with its country, that are still missing.
  *
  * Within one source the `externalId` decides, not the rule: the same one is
  * the same event, even if its data changed, and different ones are different
@@ -72,15 +72,20 @@ const shareSource = (a: SportsEvent, b: SportsEvent) =>
     b.sources.some((other) => other.sourceId === sourceId),
   );
 
-const addListing = (merged: SportsEvent, event: SportsEvent): SportsEvent => ({
-  ...merged,
-  teams: merged.teams ?? event.teams,
-  league: merged.league ?? event.league,
-  sources: [
-    ...merged.sources,
-    ...event.sources.filter((ref) => !hasReference(merged, ref)),
-  ],
-});
+const addListing = (merged: SportsEvent, event: SportsEvent): SportsEvent => {
+  // Both from one listing, or a league could end up in the country of another one.
+  const { league, leagueCountry } = merged.league ? merged : event;
+  return {
+    ...merged,
+    teams: merged.teams ?? event.teams,
+    league,
+    leagueCountry,
+    sources: [
+      ...merged.sources,
+      ...event.sources.filter((ref) => !hasReference(merged, ref)),
+    ],
+  };
+};
 
 const hasReference = (
   { sources }: SportsEvent,
