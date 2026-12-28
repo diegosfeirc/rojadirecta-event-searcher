@@ -18,6 +18,7 @@ const coreLayers = [
   [
     { dir: "sources/*" },
     { dir: "aggregator" },
+    { dir: "ranking" },
     { dir: "streams" },
     { dir: "playback" },
   ],

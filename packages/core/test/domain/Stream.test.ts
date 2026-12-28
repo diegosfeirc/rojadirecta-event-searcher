@@ -14,8 +14,16 @@ test("accepts every optional field and an address with an IP and a port", () => 
     type: "iframe",
     language: "es",
     quality: 1080,
+    latencyMs: 1200,
+    adCount: 2,
     score: 0.5,
   });
+
+  expect(streamSchema.parse(stream)).toEqual(stream);
+});
+
+test("accepts a latency of zero and a stream without ads", () => {
+  const stream = buildStream({ latencyMs: 0, adCount: 0 });
 
   expect(streamSchema.parse(stream)).toEqual(stream);
 });
@@ -29,6 +37,10 @@ test.each([
   ["a quality of zero", { quality: 0 }],
   ["a negative quality", { quality: -720 }],
   ["a fractional quality", { quality: 720.5 }],
+  ["a negative latency", { latencyMs: -1 }],
+  ["a latency that is not finite", { latencyMs: Infinity }],
+  ["a negative ad count", { adCount: -1 }],
+  ["a fractional ad count", { adCount: 1.5 }],
   ["an unknown type", { type: "rtmp" }],
   ["an invalid source id", { sourceId: "Site A" }],
 ])("rejects %s", (_name, overrides) => {
