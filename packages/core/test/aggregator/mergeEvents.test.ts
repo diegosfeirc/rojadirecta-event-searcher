@@ -195,8 +195,8 @@ test("sorts by start time and keeps the source order when tied", () => {
 
 test("uses the rule it is given", () => {
   const events = [
-    listing("site-a", { teams: ["U. de Chile", "Colo-Colo"] }),
-    listing("site-b", { teams: ["Universidad de Chile", "Colo-Colo"] }),
+    listing("site-a", { teams: ["Albany", "Syracuse"] }),
+    listing("site-b", { teams: ["Boston", "Utica"] }),
   ];
   const rule = vi.fn(() => true);
 

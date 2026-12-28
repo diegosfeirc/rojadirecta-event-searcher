@@ -324,6 +324,36 @@ describe("sources that repeat an event", () => {
   });
 });
 
+test("gives each league one name, and leaves the unknown ones", async () => {
+  const providers = buildProviders(2);
+  providers[0]?.listEvents.mockResolvedValue([
+    eventOf("site-0", { league: "Spanish Primera Division" }),
+  ]);
+  providers[1]?.listEvents.mockResolvedValue([
+    eventOf("site-1", { league: "Spain Primera Division", title: "Other" }),
+    eventOf("site-1", {
+      league: "Backyard Cup",
+      teams: ["Boston", "Utica"],
+      sources: [{ sourceId: "site-1", externalId: "2" }],
+    }),
+    eventOf("site-1", {
+      league: undefined,
+      teams: ["Bronx", "Queens"],
+      sources: [{ sourceId: "site-1", externalId: "3" }],
+    }),
+  ]);
+
+  const { events } = await new SourceAggregator(
+    toSources(providers),
+  ).listEvents(RANGE);
+
+  expect(events.map(({ league }) => league)).toEqual([
+    "LaLiga",
+    "Backyard Cup",
+    undefined,
+  ]);
+});
+
 describe("validation", () => {
   const listFrom = async (answer: unknown) => {
     const provider = new FakeProvider("site-a");
