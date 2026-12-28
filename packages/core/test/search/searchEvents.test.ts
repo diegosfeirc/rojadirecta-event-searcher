@@ -59,6 +59,16 @@ test("finds an event without teams by its title", () => {
   ]);
 });
 
+test("finds a saint while the word is still being typed", () => {
+  const saint = match("St. Mirren - Hearts");
+
+  for (const query of ["sai", "saint", "saint mirren", "st mirren"]) {
+    expect(searchEvents([match("Albany - Syracuse"), saint], query)).toEqual([
+      saint,
+    ]);
+  }
+});
+
 test("needs every word of the query", () => {
   expect(search([match("Albany - Syracuse")], "albany boston")).toEqual([]);
 });
@@ -125,6 +135,14 @@ describe("typos", () => {
 
     expect(search(events, "austria")).toEqual(["Austria - Malta"]);
     expect(search(events, "austria fiji")).toEqual([]);
+  });
+
+  test("a word of five letters can be a typo", () => {
+    expect(search([match("Leeds - Hull")], "leedz")).toEqual(["Leeds - Hull"]);
+  });
+
+  test("by default, two wrong letters of seven are too many", () => {
+    expect(search([match("Chelsea - Hull")], "chalsia")).toEqual([]);
   });
 
   test("the threshold decides how alike a word must be", () => {

@@ -45,6 +45,7 @@ test.for<[string, string, Sport?]>([
   ["Widzew Lodz", "Widzew Łódź"],
   ["Espanyol B", "Espanyol II"],
   ["Willem II", "Willem II"],
+  ["Rosenheim 1860 04", "04 Rosenheim 1860"],
 ])("certainly the same: %s and %s", (pair) => {
   expectBothWays(pair, "certain");
 });
@@ -80,6 +81,10 @@ test.for<[string, string, Sport?]>([
   ["Austria", "Australia"],
   ["Al H.", "Al Hilal"],
   ["A. B.", "Albany Boston"],
+  // The only equal word is an initial.
+  ["A. B.", "A. Boston"],
+  // Each word needs its own partner.
+  ["Colo Colo", "Colo Boston"],
   ["Inter", "Inter Miami II"],
 ])("different: %s and %s", (pair) => {
   expectBothWays(pair, "different");
