@@ -1,7 +1,17 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
+import {
+  startFakeResolver,
+  type FakeResolver,
+} from "../support/fakeResolver.ts";
+
+const resolvers: FakeResolver[] = [];
+
+afterEach(async () => {
+  await Promise.all(resolvers.splice(0).map((resolver) => resolver.close()));
+});
 
 const run = promisify(execFile);
 const SCRAPE = fileURLToPath(
@@ -11,7 +21,8 @@ const SCRAPE = fileURLToPath(
 /**
  * Runs the command in a process of its own, with exactly this environment: no
  * variable of the machine, and no .env, which only the package script loads.
- * Every case here must end before the browser opens.
+ * Every case here ends before a browser opens, except the one with a fake
+ * resolver, whose browser has no window and cannot reach the network.
  */
 const scrape = async (args: string[], env: Record<string, string> = {}) => {
   try {
@@ -70,3 +81,18 @@ test.each([[""], ["   "], ["", " "]])(
     expect(result.stderr).toContain("Usage:");
   },
 );
+
+test("opens the browser with the settings of the environment", async () => {
+  const resolver = await startFakeResolver();
+  resolvers.push(resolver);
+
+  // The site name can only be resolved through the resolver, which hangs up.
+  const result = await scrape(["A - B"], {
+    BROWSER_HEADLESS: "true",
+    DOH_RESOLVER: resolver.url,
+  });
+
+  expect(resolver.connections()).toBeGreaterThan(0);
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain("SourceUnavailableError");
+});
