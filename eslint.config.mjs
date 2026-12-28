@@ -21,6 +21,7 @@ const coreLayers = [
     { dir: "playback" },
   ],
   [{ dir: "chromium" }],
+  [{ dir: "names" }],
   [{ dir: "domain" }, { dir: "time" }, { file: "errors.ts" }],
 ];
 
