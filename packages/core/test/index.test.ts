@@ -6,7 +6,7 @@ vi.mock("playwright", () => {
   throw new Error("The root entry loaded playwright.");
 });
 
-test("the root entry exports the domain, the aggregator, the search and the times, and loads without Playwright", async () => {
+test("the root entry exports the domain, the aggregator, the ranking, the search and the times, and loads without Playwright", async () => {
   const core = await import("../src/index.ts");
 
   expect(Object.keys(core).sort()).toEqual([
@@ -19,6 +19,9 @@ test("the root entry exports the domain, the aggregator, the search and the time
     "formatChileTime",
     "normalizeLeague",
     "parseSourceTime",
+    "rankStreams",
+    "scoreStream",
+    "scoringPreferencesSchema",
     "searchEvents",
     "sourceIdSchema",
     "sourceReferenceSchema",

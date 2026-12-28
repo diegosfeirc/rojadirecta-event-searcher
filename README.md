@@ -62,13 +62,14 @@ The `CI` workflow runs on every pull request. Its single `verify` job runs lint,
 
 Each workspace keeps its tests in a `test/` folder that mirrors its sources, never next to them.
 
-- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model, the source aggregator, the event search and the times of Chile, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model, the source aggregator, the stream ranking, the event search and the times of Chile, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
   - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the API of everything that needs no browser, and the `scrape` command, which are the entry points.
   - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
   - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
   - `src/aggregator/`: asks several sources at once, each with a time limit, merges the events that are the same match and reports how each source did. It knows no website: it receives the providers.
   - `src/search/`: finds events by any name of their teams or league, and forgives typos. It loads the whole dictionary, so call it from the server.
+  - `src/ranking/`: scores a stream from 0 to 1 and sorts the streams of an event from the best to the worst. The score is the weighted average of quality, language, latency, ads and the stability of the source, with quality first by default. Data that is not known scores in the middle, so it beats bad data and loses to good data, except an unknown language, which scores half of the last preferred one and so loses to every language of the list. Weights and preferred languages come from `scoringPreferencesSchema`.
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.

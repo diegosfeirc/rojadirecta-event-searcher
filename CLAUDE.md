@@ -21,8 +21,8 @@ the other workspaces follows them too.
   new site is a new folder.
 - A file imports only from lower layers: entry points (`cli/`, `browser.ts`,
   `index.ts`), `watchEvent`, `searchAndFindVideo`, then `sources/`,
-  `aggregator/`, `search/`, `streams/` and `playback/` (which never import each
-  other), `chromium/`, `names/`, `dictionary/` (only data), and last
+  `aggregator/`, `search/`, `ranking/`, `streams/` and `playback/` (which never
+  import each other), `chromium/`, `names/`, `dictionary/` (only data), and last
   `domain/` (the events, streams and the `SourceProvider` contract), `time/` and
   `errors.ts`, which import no other layer. This way a site, the search or the
   playback can change without touching the others. ESLint enforces it: see
