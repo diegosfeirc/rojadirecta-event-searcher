@@ -8,6 +8,12 @@ export const similarity = (a: string, b: string): number => {
   return longest === 0 ? 1 : 1 - editDistance(a, b) / longest;
 };
 
+/** The most that `similarity` could give, from the lengths alone: much cheaper, to discard a pair before measuring it. */
+export const highestSimilarity = (a: string, b: string): number => {
+  const longest = Math.max(a.length, b.length);
+  return longest === 0 ? 1 : 1 - Math.abs(a.length - b.length) / longest;
+};
+
 /** Optimal string alignment distance, keeping only the last rows of its table. */
 const editDistance = (a: string, b: string) => {
   let beforePrevious: number[] = [];

@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { assertThreshold, similarity } from "../../src/names/similarity.ts";
+import {
+  assertThreshold,
+  highestSimilarity,
+  similarity,
+} from "../../src/names/similarity.ts";
 
 test.for<[string, string, string, number]>([
   ["equal texts", "chelsea", "chelsea", 1],
@@ -14,6 +18,20 @@ test.for<[string, string, string, number]>([
   expect(similarity(a, b)).toBeCloseTo(expected);
   expect(similarity(b, a)).toBeCloseTo(expected);
 });
+
+test.for<[string, string]>([
+  ["elverberg", "elversberg"],
+  ["ab", "abc"],
+  ["", "abc"],
+  ["", ""],
+])(
+  "reaches the highest similarity when %s only misses letters of %s",
+  ([a, b]) => {
+    // Equal and not close: a lower limit would discard a pair that is on the threshold.
+    expect(highestSimilarity(a, b)).toBe(similarity(a, b));
+    expect(highestSimilarity(b, a)).toBe(similarity(a, b));
+  },
+);
 
 test("accepts a threshold from 0 to 1", () => {
   expect(() => assertThreshold(0)).not.toThrow();

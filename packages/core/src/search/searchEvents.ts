@@ -1,7 +1,11 @@
 import type { SportsEvent } from "../domain/SportsEvent.ts";
 import { eventMarks } from "../names/eventMarks.ts";
 import { findLeague } from "../names/normalizeLeague.ts";
-import { assertThreshold, similarity } from "../names/similarity.ts";
+import {
+  assertThreshold,
+  highestSimilarity,
+  similarity,
+} from "../names/similarity.ts";
 import { teamDirectory } from "../names/TeamDirectory.ts";
 import { readWords } from "../names/words.ts";
 
@@ -36,6 +40,12 @@ interface Rank {
 
 const DEFAULT_THRESHOLD = 0.75;
 
+/**
+ * No name is this long. The search is synchronous and its cost grows with the
+ * query, so without a limit one long query would block the whole server.
+ */
+const MAX_QUERY_LENGTH = 100;
+
 /** People write these between two teams, in Spanish or English. */
 const IGNORED_WORDS = new Set(["vs", "v", "x", "contra", "y", "and", "at"]);
 
@@ -56,7 +66,8 @@ const SEVERAL_NAMES = 0;
 /**
  * The events that have every word of the query in their teams, title or league,
  * the best ones first. It also knows the other names of the teams and leagues
- * of the dictionary, like `la u`. An empty query gives every event.
+ * of the dictionary, like `la u`. An empty query gives every event, and only
+ * the first 100 characters count.
  *
  * A word may be only the start of another one, unless every word of the query
  * has one or two letters. If no event has it at all it is
@@ -77,7 +88,12 @@ export const searchEvents = (
 
   const candidates = events.map((event) => ({ event, ...readEvent(event) }));
   const scoreTypo: WordScore = (word, name) => {
-    const best = Math.max(0, ...name.map((other) => similarity(word, other)));
+    const best = Math.max(
+      0,
+      ...name
+        .filter((other) => highestSimilarity(word, other) >= threshold)
+        .map((other) => similarity(word, other)),
+    );
     return best >= threshold ? best : 0;
   };
   const terms = words.map((word): Term => {
@@ -102,7 +118,7 @@ export const searchEvents = (
 const readName = (text: string): Name => readWords(text).map((w) => w.text);
 
 const readQuery = (query: string) => {
-  const words = readName(query);
+  const words = readName(query.slice(0, MAX_QUERY_LENGTH));
   const searched = words.filter((word) => !IGNORED_WORDS.has(word));
   return joinRepeated(searched.length > 0 ? searched : words);
 };

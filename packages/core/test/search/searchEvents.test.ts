@@ -63,6 +63,13 @@ test("needs every word of the query", () => {
   expect(search([match("Albany - Syracuse")], "albany boston")).toEqual([]);
 });
 
+test("only the first 100 characters of a query count", () => {
+  const events = [match("Albany - Syracuse")];
+
+  expect(search(events, `${"syracuse".padEnd(100)}boston`)).toHaveLength(1);
+  expect(search(events, `${"syracuse".padEnd(94)}boston`)).toEqual([]);
+});
+
 test("a query of only ignored words still searches them", () => {
   expect(
     search([match("Albany - Syracuse"), match("Malcolm X - Utica")], "x"),
