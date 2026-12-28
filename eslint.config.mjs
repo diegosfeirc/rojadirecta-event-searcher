@@ -22,6 +22,7 @@ const coreLayers = [
   ],
   [{ dir: "chromium" }],
   [{ dir: "names" }],
+  [{ dir: "dictionary" }],
   [{ dir: "domain" }, { dir: "time" }, { file: "errors.ts" }],
 ];
 
