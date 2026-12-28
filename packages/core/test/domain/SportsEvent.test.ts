@@ -95,3 +95,13 @@ test("createEventId tells apart two sources with the same external id", () => {
   expect(a).toBe("site-a:42");
   expect(a).not.toBe(b);
 });
+
+test("stores the start in UTC", () => {
+  const event = sportsEventSchema.parse(
+    buildEvent({ startsAt: new Date("2026-12-12T15:00:00+01:00") }),
+  );
+
+  expect(JSON.parse(JSON.stringify(event))).toMatchObject({
+    startsAt: "2026-12-12T14:00:00.000Z",
+  });
+});

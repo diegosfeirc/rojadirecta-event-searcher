@@ -21,7 +21,7 @@ const coreLayers = [
     { dir: "playback" },
   ],
   [{ dir: "chromium" }],
-  [{ dir: "domain" }, { file: "errors.ts" }],
+  [{ dir: "domain" }, { dir: "time" }, { file: "errors.ts" }],
 ];
 
 /** Regex source of the start of an import of our own code, by path or by package name. */
