@@ -1,0 +1,162 @@
+import type { SportsEvent } from "../domain/SportsEvent.ts";
+import { eventMarks } from "../names/eventMarks.ts";
+import { findLeague } from "../names/normalizeLeague.ts";
+import { assertThreshold, similarity } from "../names/similarity.ts";
+import { teamDirectory } from "../names/TeamDirectory.ts";
+import { readWords } from "../names/words.ts";
+
+export interface SearchOptions {
+  /** How alike a misspelled word must be, from 0 to 1. */
+  threshold?: number;
+}
+
+/** The words of one name, in order. */
+type Name = readonly string[];
+
+/** How well a word of the query fits a name, from 0 (not at all) to 1. */
+type WordScore = (word: string, name: Name) => number;
+
+interface Term {
+  word: string;
+  scoreIn: WordScore;
+}
+
+/** Everything an event is called, by its sources or by the dictionary. */
+interface Searchable {
+  names: readonly Name[];
+  /** Apart from the names, because it usually has two of them. */
+  title: Name;
+}
+
+interface Rank {
+  /** How the words of the query are spread. It goes before the score. */
+  spread: number;
+  score: number;
+}
+
+const DEFAULT_THRESHOLD = 0.75;
+
+/** People write these between two teams, in Spanish or English. */
+const IGNORED_WORDS = new Set(["vs", "v", "x", "contra", "y", "and", "at"]);
+
+/** Shorter words are neither guessed nor searched across several words: `lens` is not `Pens`. */
+const MIN_LONG_WORD = 5;
+
+const WORD_START_SCORE = 0.9;
+
+// The values of `spread`: the query is a whole name, it is inside one name, or
+// its words are in several.
+const WHOLE_NAME = 2;
+const INSIDE_ONE_NAME = 1;
+const SEVERAL_NAMES = 0;
+
+/**
+ * The events that have every word of the query in their teams, title or league,
+ * the best ones first. It also knows the other names of the teams and leagues
+ * of the dictionary, like `la u`. An empty query gives every event.
+ *
+ * A word may be only the start of another one. If no event has it at all it is
+ * probably a typo, and then the words that look like it count.
+ *
+ * It needs the whole dictionary, so call it from the server and not from the browser.
+ *
+ * @throws RangeError when the threshold is not from 0 to 1
+ */
+export const searchEvents = (
+  events: readonly SportsEvent[],
+  query: string,
+  { threshold = DEFAULT_THRESHOLD }: SearchOptions = {},
+): SportsEvent[] => {
+  assertThreshold(threshold);
+  const words = readQuery(query);
+  if (words.length === 0) return [...events];
+
+  const candidates = events.map((event) => ({ event, ...readEvent(event) }));
+  const scoreTypo: WordScore = (word, name) => {
+    const best = Math.max(0, ...name.map((other) => similarity(word, other)));
+    return best >= threshold ? best : 0;
+  };
+  const terms = words.map((word): Term => {
+    const isWritten = candidates.some(({ names, title }) =>
+      [...names, title].some((name) => scoreWritten(word, name) > 0),
+    );
+    const isTypo = !isWritten && word.length >= MIN_LONG_WORD;
+    return { word, scoreIn: isTypo ? scoreTypo : scoreWritten };
+  });
+
+  return candidates
+    .flatMap(({ event, ...searchable }) => {
+      const rank = rankEvent(searchable, terms);
+      return rank ? [{ event, rank }] : [];
+    })
+    .sort(
+      (a, b) => b.rank.spread - a.rank.spread || b.rank.score - a.rank.score,
+    )
+    .map(({ event }) => event);
+};
+
+const readName = (text: string): Name => readWords(text).map((w) => w.text);
+
+const readQuery = (query: string) => {
+  const words = readName(query);
+  const searched = words.filter((word) => !IGNORED_WORDS.has(word));
+  return searched.length > 0 ? searched : words;
+};
+
+const readEvent = (event: SportsEvent): Searchable => {
+  const { sport, teams = [], title, league } = event;
+  const known = [
+    ...teams.map((name) => teamDirectory.find(name, sport).team),
+    league ? findLeague(league, sport) : undefined,
+  ];
+  const names = [
+    ...teams,
+    ...(league ? [league] : []),
+    ...known.flatMap((entry) => (entry ? [entry.name, ...entry.aliases] : [])),
+    ...(eventMarks(event).women ? ["femenino", "femenina", "women"] : []),
+  ];
+  return { names: names.map(readName), title: readName(title) };
+};
+
+/** A whole word, the start of one, or the start of several written together, like `colocolo`. */
+const scoreWritten: WordScore = (word, name) => {
+  if (name.includes(word)) return 1;
+  const isStart = name.some(
+    (other, index) =>
+      other.startsWith(word) ||
+      // "Saint" is read as "st", but whoever is typing it is still at "sai".
+      (other === "st" && "saint".startsWith(word)) ||
+      (word.length >= MIN_LONG_WORD &&
+        name.slice(index).join("").startsWith(word)),
+  );
+  return isStart ? WORD_START_SCORE : 0;
+};
+
+/** None when a word of the query is nowhere in the event. */
+const rankEvent = (
+  { names, title }: Searchable,
+  terms: readonly Term[],
+): Rank | undefined => {
+  const query = terms.map(({ word }) => word).join("");
+  if ([...names, title].some((name) => name.join("") === query)) {
+    return { spread: WHOLE_NAME, score: terms.length };
+  }
+  const scoresIn = (name: Name) =>
+    terms.map(({ word, scoreIn }) => scoreIn(word, name));
+
+  const byName = names.map(scoresIn);
+  const complete = byName.filter((scores) => !scores.includes(0)).map(sum);
+  if (complete.length > 0) {
+    return { spread: INSIDE_ONE_NAME, score: Math.max(...complete) };
+  }
+  const everywhere = [...byName, scoresIn(title)];
+  const best = terms.map((_term, index) =>
+    Math.max(...everywhere.map((scores) => scores[index] ?? 0)),
+  );
+  return best.includes(0)
+    ? undefined
+    : { spread: SEVERAL_NAMES, score: sum(best) };
+};
+
+const sum = (values: readonly number[]) =>
+  values.reduce((total, value) => total + value, 0);

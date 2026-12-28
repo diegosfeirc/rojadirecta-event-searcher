@@ -1,0 +1,210 @@
+import { describe, expect, test } from "vitest";
+import type { Sport, SportsEvent } from "../../src/domain/SportsEvent.ts";
+import { searchEvents } from "../../src/search/searchEvents.ts";
+import { buildEvent } from "../support/domainFixtures.ts";
+import {
+  rojadirectaEvents,
+  stream2watchEvents,
+} from "../support/sourceNames.ts";
+
+const match = (
+  names: string,
+  league = "Friendly",
+  sport: Sport = "football",
+) => {
+  const [home, away] = names.split(" - ");
+  return buildEvent({
+    sport,
+    title: names,
+    teams: home && away ? [home, away] : undefined,
+    league,
+  });
+};
+const titlesOf = (events: SportsEvent[]) => events.map(({ title }) => title);
+const search = (events: SportsEvent[], query: string) =>
+  titlesOf(searchEvents(events, query));
+
+const realEvents = [...rojadirectaEvents, ...stream2watchEvents];
+
+test.for(["", "   ", "?!"])("the query %j gives every event", (query) => {
+  const events = [match("Albany - Syracuse"), match("Boston - Utica")];
+
+  expect(searchEvents(events, query)).toEqual(events);
+  expect(searchEvents(events, query)).not.toBe(events);
+});
+
+test.for<[string, string]>([
+  ["a team", "syracuse"],
+  ["the start of a word", "syra"],
+  ["accents and case", "SÝRACUSE"],
+  ["both teams", "albany syracuse"],
+  ["both teams in the other order", "Syracuse vs. Albany"],
+  ["a team and the league", "albany cup"],
+  ["words between the teams", "albany contra syracuse"],
+  ["a name written together", "newyorkempire"],
+  ["a typo", "syracsue"],
+])("finds by %s", ([, query]) => {
+  const wanted = match("Albany - Syracuse", "New York Empire Cup");
+
+  expect(searchEvents([match("Boston - Utica"), wanted], query)).toEqual([
+    wanted,
+  ]);
+});
+
+test("finds an event without teams by its title", () => {
+  const race = match("F1 GP Qatar Qualifying", "Formula 1", "motorsport");
+
+  expect(search([match("Albany - Syracuse"), race], "qatar")).toEqual([
+    race.title,
+  ]);
+});
+
+test("needs every word of the query", () => {
+  expect(search([match("Albany - Syracuse")], "albany boston")).toEqual([]);
+});
+
+test("a query of only ignored words still searches them", () => {
+  expect(
+    search([match("Albany - Syracuse"), match("Malcolm X - Utica")], "x"),
+  ).toEqual(["Malcolm X - Utica"]);
+});
+
+describe("other names of teams and leagues", () => {
+  test.for<[string, string, Sport]>([
+    ["portland", "Blazers - Hawks", "basketball"],
+    ["sixers", "Pacers - 76ers", "basketball"],
+    ["psg", "Paris St. Germain - Lorient", "football"],
+    ["saint germain", "Paris St. Germain - Lorient", "football"],
+    ["la u", "U. de Chile - Cobresal", "football"],
+    ["colocolo", "Cobresal - Colo Colo", "football"],
+  ])("%s finds %s", ([query, names, sport]) => {
+    expect(
+      search(
+        [match("Albany - Syracuse", "Cup", sport), match(names, "Cup", sport)],
+        query,
+      ),
+    ).toEqual([names]);
+  });
+
+  test.for<[string, string]>([
+    ["alemania", "German Bundesliga"],
+    ["españa", "Spain Primera Division"],
+    ["laliga", "Spanish Primera Division"],
+    ["spain", "LaLiga"],
+    ["femenino", "Liga F"],
+    ["femenina", "Women's Cup"],
+  ])("%s finds the league %s", ([query, league]) => {
+    expect(
+      search(
+        [match("Albany - Syracuse"), match("Boston - Utica", league)],
+        query,
+      ),
+    ).toEqual(["Boston - Utica"]);
+  });
+});
+
+describe("typos", () => {
+  test("short words must be exact", () => {
+    const pens = match("Pens - Stars", "NHL", "ice-hockey");
+
+    expect(search([pens], "lens")).toEqual([]);
+    expect(search([pens, match("Lens - Nice")], "lens")).toEqual([
+      "Lens - Nice",
+    ]);
+  });
+
+  test("a word that some event has is not a typo", () => {
+    const events = [match("Australia - Fiji"), match("Austria - Malta")];
+
+    expect(search(events, "austria")).toEqual(["Austria - Malta"]);
+    expect(search(events, "austria fiji")).toEqual([]);
+  });
+
+  test("the threshold decides how alike a word must be", () => {
+    const events = [match("Albany - Syracuse")];
+
+    expect(searchEvents(events, "siracusa")).toHaveLength(1);
+    expect(searchEvents(events, "siracusa", { threshold: 0.9 })).toEqual([]);
+  });
+
+  test.for([-1, 1.5, NaN])("rejects the threshold %d", (threshold) => {
+    expect(() => searchEvents([], "", { threshold })).toThrow(RangeError);
+  });
+});
+
+describe("order", () => {
+  test("a whole name goes first, then one name with every word, then the rest", () => {
+    const events = [
+      match("Real Betis - Atl. Madrid"),
+      match("Real Madrid Castilla - Utica"),
+      match("Real Madrid - Boston"),
+    ];
+
+    expect(search(events, "real madrid")).toEqual([
+      "Real Madrid - Boston",
+      "Real Madrid Castilla - Utica",
+      "Real Betis - Atl. Madrid",
+    ]);
+  });
+
+  test("a whole word goes before the start of a word", () => {
+    const events = [match("Romania - Malta"), match("Roma - Lazio")];
+
+    expect(search(events, "roma lazio")).toEqual(["Roma - Lazio"]);
+    expect(search(events, "roma")).toEqual(["Roma - Lazio", "Romania - Malta"]);
+  });
+
+  test("ties keep the order they came in", () => {
+    const events = ["B - Utica", "A - Utica", "C - Utica"].map((names) =>
+      match(names),
+    );
+
+    expect(searchEvents(events, "utica")).toEqual(events);
+  });
+});
+
+describe("among all the real events", () => {
+  const teamsOf = (query: string) => search(realEvents, query);
+
+  test("lens finds only Lens", () => {
+    expect(teamsOf("lens")).not.toHaveLength(0);
+    for (const title of teamsOf("lens")) expect(title).toMatch(/\bLens\b/);
+  });
+
+  test("austria does not find Australia", () => {
+    expect(teamsOf("austria")).not.toHaveLength(0);
+    for (const title of teamsOf("austria")) {
+      expect(title).not.toContain("Australia");
+    }
+  });
+
+  test("mali finds nothing, because Mali does not play", () => {
+    expect(teamsOf("mali")).toEqual([]);
+  });
+
+  test("la u starts with every match of Universidad de Chile", () => {
+    expect(teamsOf("la u")[0]).toBe("U. de Chile - U. La Calera");
+  });
+
+  test("la liga starts with every match of LaLiga", () => {
+    const isLaLiga = searchEvents(realEvents, "la liga").map(
+      ({ league = "" }) => /^Spa(?:in|nish) Primera/.test(league),
+    );
+    const count = realEvents.filter(({ league = "" }) =>
+      /^Spa(?:in|nish) Primera/.test(league),
+    ).length;
+
+    expect(count).toBeGreaterThan(10);
+    expect(isLaLiga.slice(0, count)).not.toContain(false);
+  });
+
+  test("barcelona y real madrid finds only a match of both", () => {
+    expect(teamsOf("barcelona y real madrid")).toEqual([]);
+    expect(
+      search(
+        [...realEvents, match("Real Madrid - Barcelona")],
+        "barcelona y real madrid",
+      ),
+    ).toEqual(["Real Madrid - Barcelona"]);
+  });
+});
