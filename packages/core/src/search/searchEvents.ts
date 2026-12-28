@@ -33,7 +33,7 @@ interface Searchable {
 }
 
 interface Rank {
-  /** How the words of the query are spread. It goes before the score. */
+  /** How the words of the query are spread, added over its sides. It goes before the score. */
   spread: number;
   score: number;
 }
@@ -46,8 +46,11 @@ const DEFAULT_THRESHOLD = 0.75;
  */
 const MAX_QUERY_LENGTH = 100;
 
-/** People write these between two teams, in Spanish or English. */
-const IGNORED_WORDS = new Set(["vs", "v", "x", "contra", "y", "and", "at"]);
+/** People write these between two teams, so what is around them are two names. */
+const SEPARATORS = new Set(["vs", "v", "x", "contra"]);
+
+/** These can be between two teams, but also inside a name, so they split nothing. */
+const IGNORED_WORDS = new Set(["y", "and", "at"]);
 
 /** Shorter words are neither guessed nor searched across several words: `lens` is not `Pens`. */
 const MIN_LONG_WORD = 5;
@@ -57,8 +60,8 @@ const SHORT_WORD = /^\p{L}{1,2}$/u;
 
 const WORD_START_SCORE = 0.9;
 
-// The values of `spread`: the query is a whole name, it is inside one name, or
-// its words are in several.
+// The values of `spread` for one side of the query: it is a whole name, it is
+// inside one name, or its words are in several.
 const WHOLE_NAME = 2;
 const INSIDE_ONE_NAME = 1;
 const SEVERAL_NAMES = 0;
@@ -69,9 +72,11 @@ const SEVERAL_NAMES = 0;
  * of the dictionary, like `la u`. An empty query gives every event, and only
  * the first 100 characters count.
  *
- * A word may be only the start of another one, unless every word of the query
- * has one or two letters. If no event has it at all it is
- * probably a typo, and then the words that look like it count.
+ * The sides of `la u vs uc` are searched one by one, and an event needs them all.
+ *
+ * A word may be only the start of another one, unless every word of its side
+ * has one or two letters. If no event has it at all it is probably a typo, and
+ * then the words that look like it count.
  *
  * It needs the whole dictionary, so call it from the server and not from the browser.
  *
@@ -83,8 +88,8 @@ export const searchEvents = (
   { threshold = DEFAULT_THRESHOLD }: SearchOptions = {},
 ): SportsEvent[] => {
   assertThreshold(threshold);
-  const words = readQuery(query);
-  if (words.length === 0) return [...events];
+  const sides = readQuery(query);
+  if (sides.length === 0) return [...events];
 
   const candidates = events.map((event) => ({ event, ...readEvent(event) }));
   const scoreTypo: WordScore = (word, name) => {
@@ -96,17 +101,18 @@ export const searchEvents = (
     );
     return best >= threshold ? best : 0;
   };
-  const terms = words.map((word): Term => {
+  const toTerm = (word: string): Term => {
     const isWritten = candidates.some(({ names, title }) =>
       [...names, title].some((name) => scoreWritten(word, name) > 0),
     );
     const isTypo = !isWritten && word.length >= MIN_LONG_WORD;
     return { word, scoreIn: isTypo ? scoreTypo : scoreWritten };
-  });
+  };
+  const terms = sides.map((words) => words.map(toTerm));
 
   return candidates
     .flatMap(({ event, ...searchable }) => {
-      const rank = rankEvent(searchable, terms);
+      const rank = rankSides(searchable, terms);
       return rank ? [{ event, rank }] : [];
     })
     .sort(
@@ -117,10 +123,19 @@ export const searchEvents = (
 
 const readName = (text: string): Name => readWords(text).map((w) => w.text);
 
-const readQuery = (query: string) => {
+/** The words of each side; only one side when nothing splits the query. */
+const readQuery = (query: string): string[][] => {
   const words = readName(query.slice(0, MAX_QUERY_LENGTH));
-  const searched = words.filter((word) => !IGNORED_WORDS.has(word));
-  return joinRepeated(searched.length > 0 ? searched : words);
+  const sides: string[][] = [[]];
+  for (const word of words) {
+    if (SEPARATORS.has(word)) sides.push([]);
+    else if (!IGNORED_WORDS.has(word)) sides.at(-1)?.push(word);
+  }
+  // A side is empty while someone is still typing it.
+  const written = sides.filter((side) => side.length > 0);
+  // Only words like "x" are left: they are all there is to search.
+  if (written.length === 0 && words.length > 0) return [[...words]];
+  return written.map(joinRepeated);
 };
 
 /** `colo colo` is one name: apart, both words would also fit `Colombia`. */
@@ -160,13 +175,28 @@ const scoreWritten: WordScore = (word, name) => {
   return isStart ? WORD_START_SCORE : 0;
 };
 
-/** None when a word of the query is nowhere in the event. */
-const rankEvent = (
+/** None when a side is not in the event. */
+const rankSides = (
+  searchable: Searchable,
+  sides: readonly (readonly Term[])[],
+): Rank | undefined => {
+  const total: Rank = { spread: 0, score: 0 };
+  for (const terms of sides) {
+    const rank = rankSide(searchable, terms);
+    if (!rank) return undefined;
+    total.spread += rank.spread;
+    total.score += rank.score;
+  }
+  return total;
+};
+
+/** None when a word of the side is nowhere in the event. */
+const rankSide = (
   { names, title }: Searchable,
   terms: readonly Term[],
 ): Rank | undefined => {
-  const query = terms.map(({ word }) => word).join("");
-  if ([...names, title].some((name) => name.join("") === query)) {
+  const side = terms.map(({ word }) => word).join("");
+  if ([...names, title].some((name) => name.join("") === side)) {
     return { spread: WHOLE_NAME, score: terms.length };
   }
   if (terms.length > 1 && terms.every(({ word }) => SHORT_WORD.test(word))) {

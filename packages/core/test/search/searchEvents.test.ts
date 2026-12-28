@@ -120,6 +120,49 @@ describe("other names of teams and leagues", () => {
   });
 });
 
+describe("a query with two sides", () => {
+  const events = [
+    match("U. de Chile - Colo Colo"),
+    match("U. Catolica - U. de Chile"),
+    match("Colo Colo - U. Catolica"),
+    match("Union La Calera - Cobresal"),
+    match("Cali - Bucaramanga", "Colombia Primera Division"),
+  ];
+
+  test.for<[string, string[]]>([
+    ["la u vs uc", ["U. Catolica - U. de Chile"]],
+    ["uc contra la u", ["U. Catolica - U. de Chile"]],
+    ["la u v uc", ["U. Catolica - U. de Chile"]],
+    ["la u x uc", ["U. Catolica - U. de Chile"]],
+    ["colo colo vs la u", ["U. de Chile - Colo Colo"]],
+    ["colo colo vs. uc", ["Colo Colo - U. Catolica"]],
+    ["cobresal vs calera", ["Union La Calera - Cobresal"]],
+    ["la u vs cali", []],
+    // Still being typed.
+    ["colo colo vs", ["U. de Chile - Colo Colo", "Colo Colo - U. Catolica"]],
+    ["colo colo vs cat", ["Colo Colo - U. Catolica"]],
+    ["vs la u", ["U. de Chile - Colo Colo", "U. Catolica - U. de Chile"]],
+  ])("%s", ([query, expected]) => {
+    expect(search(events, query)).toEqual(expected);
+  });
+
+  test("the best match of both sides goes first", () => {
+    const castilla = match("Real Madrid Castilla - Barcelona");
+    const first = match("Barcelona - Real Madrid");
+
+    expect(searchEvents([castilla, first], "real madrid vs barcelona")).toEqual(
+      [first, castilla],
+    );
+  });
+
+  test("among the real events, only the matches of both teams", () => {
+    expect(search(realEvents, "colo colo vs uc")).toEqual([
+      "Colo Colo - U. Catolica",
+    ]);
+    expect(search(realEvents, "la u vs uc")).toEqual([]);
+  });
+});
+
 describe("typos", () => {
   test("short words must be exact", () => {
     const pens = match("Pens - Stars", "NHL", "ice-hockey");
