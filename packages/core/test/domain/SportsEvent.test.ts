@@ -35,6 +35,15 @@ test("accepts several references of the same source", () => {
   expect(sportsEventSchema.parse(event).sources).toHaveLength(3);
 });
 
+test.for(["CL", "DE", "GB-ENG", "GB-SCT", "GB-WLS", "GB-NIR"])(
+  "accepts the league country %s",
+  (leagueCountry) => {
+    expect(
+      sportsEventSchema.parse(buildEvent({ leagueCountry })),
+    ).toMatchObject({ leagueCountry });
+  },
+);
+
 test("trims the text fields", () => {
   const event = sportsEventSchema.parse(
     buildEvent({
@@ -63,6 +72,11 @@ test.each([
   ["three teams", { teams: ["Albany", "Syracuse", "Utica"] }],
   ["a blank team", { teams: ["Albany", " "] }],
   ["a blank league", { league: "" }],
+  ["a country in lower case", { leagueCountry: "cl" }],
+  ["the name of a country", { leagueCountry: "Chile" }],
+  ["a country of three letters", { leagueCountry: "CHI" }],
+  ["a region that is not of the United Kingdom", { leagueCountry: "CL-RM" }],
+  ["another region of the United Kingdom", { leagueCountry: "GB-LND" }],
   ["a sport outside the list", { sport: "curling" }],
   [
     "a source id with a colon",
