@@ -15,8 +15,8 @@ export const parseSourceTime = (local: string, timeZone: string): Date => {
   if (!LOCAL_TIME.test(local)) {
     throw new RangeError(`"${local}" is not a local time (YYYY-MM-DDTHH:mm).`);
   }
-  const { epochMilliseconds } = Temporal.PlainDateTime.from(local, {
-    overflow: "reject",
-  }).toZonedDateTime(timeZone, { disambiguation: "compatible" });
+  const { epochMilliseconds } = Temporal.PlainDateTime.from(
+    local,
+  ).toZonedDateTime(timeZone, { disambiguation: "compatible" });
   return new Date(epochMilliseconds);
 };
