@@ -28,6 +28,7 @@ test.for([
   "Serie A",
   "Championship",
   "Premier League",
+  "Women's Super League",
   "LaLiga 3",
   "Ekstraklassa",
 ])(

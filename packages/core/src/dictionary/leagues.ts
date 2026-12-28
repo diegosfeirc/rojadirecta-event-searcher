@@ -103,7 +103,7 @@ const footballLeagues: readonly League[] = [
   { name: "FA Cup", aliases: ["English FA Cup", "England FA Cup"] },
   {
     name: "Superliga femenina de Inglaterra",
-    aliases: ["WSL", "FA WSL", "English WSL", "Women's Super League"],
+    aliases: ["WSL", "FA WSL", "English WSL"],
     women: true,
   },
   {
