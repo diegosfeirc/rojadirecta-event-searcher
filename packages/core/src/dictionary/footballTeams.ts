@@ -60,6 +60,8 @@ const shortenedTeams: TeamAliases = {
   "TSV 1860 München": ["Munich 1860", "1860 Munich", "1860 München"],
   "West Bromwich Albion": ["West Brom", "West Bromwich"],
   "Willem II": ["Willem II Tilburg"],
+  // Rojadirecta writes "Wisla" for this one and "Plock" for the other. A source
+  // that writes "Wisla" for Wisła Płock leaves its match as a duplicate.
   "Wisła Kraków": ["Wisła"],
   "Wisła Płock": ["Płock"],
   "Wolverhampton Wanderers": ["Wolves", "Wolverhampton"],
