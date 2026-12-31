@@ -1,89 +1,20 @@
-import type {
-  RequestOptions,
-  SourceProvider,
-  TimeRange,
-} from "../../domain/SourceProvider.ts";
-import type { SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
-import { SourceUnavailableError } from "../../errors.ts";
+import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
-  fetchPage,
-  readFirstWorkingUrl,
-  type PageFetcher,
-} from "../../scraping/fetchWithFallback.ts";
-import {
-  filterEventsInRange,
-  selectStreamsForEvent,
-} from "../../scraping/sourceEvents.ts";
-import {
-  parseTiroalpalo,
-  TIROALPALO_SOURCE_ID,
-  type ParsedTiroalpaloPage,
-} from "./parseTiroalpalo.ts";
-
-export interface TiroalpaloProviderOptions {
-  urls: readonly string[];
-  fetcher?: PageFetcher;
-  timeZone?: string;
-  referenceDate?: Date;
-}
+  ScheduleProvider,
+  type ReadContext,
+} from "../../scraping/ScheduleProvider.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
+import { parseTiroalpalo, TIROALPALO_SOURCE_ID } from "./parseTiroalpalo.ts";
 
 /** `SourceProvider` adapter for `tiroalpaloffic.net/directo`. */
-export class TiroalpaloProvider implements SourceProvider {
+export class TiroalpaloProvider extends ScheduleProvider {
   readonly id = TIROALPALO_SOURCE_ID;
-  private readonly urls: readonly string[];
-  private readonly fetcher: PageFetcher;
-  private readonly timeZone: string | undefined;
-  private readonly referenceDate: Date | undefined;
+  protected readonly name = "TiroAlPalo";
 
-  constructor({
-    urls,
-    fetcher = fetchPage,
-    timeZone,
-    referenceDate,
-  }: TiroalpaloProviderOptions) {
-    this.urls = [...urls];
-    this.fetcher = fetcher;
-    this.timeZone = timeZone;
-    this.referenceDate = referenceDate;
-  }
-
-  async listEvents(
-    range: TimeRange,
-    options: RequestOptions = {},
-  ): Promise<SportsEvent[]> {
-    const { events } = await this.loadSchedule(options.signal);
-    return filterEventsInRange(events, range);
-  }
-
-  async getStreams(
-    event: SportsEvent,
-    options: RequestOptions = {},
-  ): Promise<Stream[]> {
-    if (!event.sources.some((ref) => ref.sourceId === this.id)) return [];
-    const { streamsByEventId } = await this.loadSchedule(options.signal);
-    return selectStreamsForEvent(event, this.id, streamsByEventId);
-  }
-
-  private loadSchedule(signal?: AbortSignal): Promise<ParsedTiroalpaloPage> {
-    return readFirstWorkingUrl(
-      "TiroAlPalo",
-      this.urls,
-      (response) => {
-        const parsed = parseTiroalpalo(response, {
-          timeZone: this.timeZone,
-          referenceDate: this.referenceDate,
-        });
-        if (parsed.events.length === 0) {
-          throw new SourceUnavailableError(
-            response.url,
-            "the page lists no scheduled events",
-            { sourceName: "TiroAlPalo" },
-          );
-        }
-        return parsed;
-      },
-      { fetcher: this.fetcher, signal },
-    );
+  protected readSchedule(
+    response: PageResponse,
+    { now }: ReadContext,
+  ): ParsedSchedule {
+    return parseTiroalpalo(response, now);
   }
 }

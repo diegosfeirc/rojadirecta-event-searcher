@@ -1,91 +1,105 @@
 import { load } from "cheerio";
-import { createEventId, type SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
+import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
-  buildExternalId,
-  deduplicateSchedule,
-  resolveHttpUrl,
+  readSourceTime,
   splitTeams,
   type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
-import { parseSourceTime } from "../../time/parseSourceTime.ts";
+import { localDay } from "../../time/localDay.ts";
 
 export const TIROALPALO_SOURCE_ID = "tiroalpalo";
-export const TIROALPALO_TIME_ZONE = "Europe/Madrid";
+const TIROALPALO_TIME_ZONE = "Europe/Madrid";
 
-export type ParsedTiroalpaloPage = ParsedSchedule;
+const HOUR_MS = 60 * 60_000;
+/** A match that started this long ago can still be on. */
+const MAX_LIVE_MS = 4 * HOUR_MS;
+/** From here on, the next time that the clock shows that hour is closer than the last one. */
+const HALF_DAY_MS = 12 * HOUR_MS;
 
 /** Parses `tiroalpaloffic.net/directo` (`li.list-group-item > h3 > a`). */
 export const parseTiroalpalo = (
   response: PageResponse,
-  {
-    timeZone = TIROALPALO_TIME_ZONE,
-    referenceDate = new Date(),
-  }: { timeZone?: string; referenceDate?: Date } = {},
-): ParsedTiroalpaloPage => {
+  now: Date,
+): ParsedSchedule => {
   const $ = load(decodeHtml(response.body));
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const datePrefix = `${String(referenceDate.getUTCFullYear())}-${pad(referenceDate.getUTCMonth() + 1)}-${pad(referenceDate.getUTCDate())}`;
+  const builder = new ScheduleBuilder({
+    sourceId: TIROALPALO_SOURCE_ID,
+    baseUrl: response.url,
+    timeZone: TIROALPALO_TIME_ZONE,
+  });
 
   $("li.list-group-item").each((_, el) => {
     const link = $(el).find("h3 a[href]").first();
     const rawTitle = link.text().replace(/\s+/g, " ").trim();
     const href = link.attr("href");
-    if (!rawTitle || !href) return;
-
-    const timeMatch = /\((\d{1,2}:\d{2})\)\s*$/.exec(rawTitle);
-    // Items without an explicit clock time (like general roundups) cannot be
-    // placed reliably in a time range.
-    if (!timeMatch?.[1]) return;
-
-    const title = rawTitle.slice(0, timeMatch.index).trim();
-    if (!title) return;
-
-    let startsAt: Date;
-    try {
-      startsAt = parseSourceTime(
-        `${datePrefix}T${timeMatch[1].padStart(5, "0")}`,
-        timeZone,
-      );
-    } catch {
+    if (!rawTitle || !href) {
+      builder.addUnreadable();
       return;
     }
 
-    const teams = splitTeams(title);
+    // Items without an explicit clock time (like general roundups) cannot be
+    // placed reliably in a time range.
+    const timeMatch = /\((\d{1,2}:\d{2})\)$/.exec(rawTitle);
+    if (!timeMatch?.[1]) {
+      builder.ignore();
+      return;
+    }
+    const startsAt = readStart(timeMatch[1], now);
+    if (startsAt === "unknown day") {
+      builder.ignore();
+      return;
+    }
+
+    const title = rawTitle.slice(0, timeMatch.index);
     const leagueHint = /\/(united-cup|nba|formula-1|motogp|laliga)[^/]*/i.exec(
       href,
     )?.[1];
     const league = leagueHint
-      ? leagueHint.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-      : undefined;
-    const externalId = buildExternalId(title, startsAt);
-    const id = createEventId({
-      sourceId: TIROALPALO_SOURCE_ID,
-      externalId,
-    });
+      ?.replace(/-/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    // The last part of the path is the match, and a team can be called `Motor`.
+    const sections = href.split("/").slice(0, -1).join(" ");
 
-    rawEvents.push({
-      id,
-      sport: mapSport([href, league]),
+    builder.add({
       title,
-      ...(teams ? { teams } : {}),
-      ...(league ? { league } : {}),
+      teams: splitTeams(title),
+      sport: mapSport([sections, league]),
+      league,
       startsAt,
-      sources: [{ sourceId: TIROALPALO_SOURCE_ID, externalId }],
+      links: [{ url: href }],
     });
-
-    const url = resolveHttpUrl(href, response.url);
-    if (url) {
-      streamsByEventId.set(id, [
-        { url, sourceId: TIROALPALO_SOURCE_ID, type: "iframe" },
-      ]);
-    }
   });
 
-  return deduplicateSchedule(rawEvents, streamsByEventId);
+  return builder.build();
+};
+
+/**
+ * The page lists the matches of today and tomorrow with their time and no date.
+ * One that started some hours ago is either almost over or the one of tomorrow,
+ * and a wrong day is worse than no event, so its day stays unknown.
+ *
+ * @returns `undefined` when `clock` is not a time, like `25:00`
+ */
+const readStart = (
+  clock: string,
+  now: Date,
+): Date | "unknown day" | undefined => {
+  const today = Temporal.PlainDate.from(localDay(now, TIROALPALO_TIME_ZONE));
+  const startIn = (days: number) =>
+    readSourceTime(
+      `${today.add({ days }).toString()}T${clock.padStart(5, "0")}`,
+      TIROALPALO_TIME_ZONE,
+    );
+  const startToday = startIn(0);
+  if (!startToday) return undefined;
+  const isPast = startToday <= now;
+  const last = isPast ? startToday : startIn(-1);
+  const next = isPast ? startIn(1) : startToday;
+
+  const age = last ? now.getTime() - last.getTime() : Infinity;
+  if (age <= MAX_LIVE_MS) return last;
+  return age < HALF_DAY_MS ? "unknown day" : next;
 };
