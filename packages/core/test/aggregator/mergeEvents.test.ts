@@ -128,6 +128,21 @@ describe("the league of a group", () => {
     ]);
   });
 
+  test("does not hide that the first listing is of women", () => {
+    // Only its league says so, and nobody knows that league.
+    const women = listing("site-a", { league: "Women's Weekend Cup" });
+    const alsoWomen = listing("site-b", {
+      teams: ["Albany Women", "Syracuse Women"],
+      league: "FA Cup",
+    });
+    const men = listing("site-c", { league: "FA Cup" });
+
+    expect(sourcesOf(mergeEvents([women, alsoWomen, men]))).toEqual([
+      ["site-a:1", "site-b:1"],
+      ["site-c:1"],
+    ]);
+  });
+
   const bare = listing("site-a", { league: "Bundesliga" });
   const german = listing("site-b", { league: "Germany Bundesliga" });
   const austrian = listing("site-c", {
