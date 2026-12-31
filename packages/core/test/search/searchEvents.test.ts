@@ -186,6 +186,59 @@ describe("a query with two sides", () => {
     expect(search(events, query)).toEqual(expected);
   });
 
+  test.for<[string, string[]]>([
+    ["madrid vs atletico", ["Real Madrid - Atl. Madrid"]],
+    ["atletico vs madrid", ["Real Madrid - Atl. Madrid"]],
+    ["getafe vs madrid", ["Getafe - Atl. Madrid"]],
+    ["madrid vs madrid", ["Real Madrid - Atl. Madrid"]],
+  ])("each side is another team: %s", ([query, expected]) => {
+    const matches = [
+      match("Getafe - Atl. Madrid"),
+      match("Real Madrid - Atl. Madrid"),
+    ];
+
+    expect(search(matches, query)).toEqual(expected);
+  });
+
+  test("the league and the women are of both sides", () => {
+    const women = match("Barcelona - Real Madrid", "Liga F");
+    const men = match("Barcelona - Real Madrid", "LaLiga");
+
+    for (const query of [
+      "barcelona femenino vs real",
+      "barcelona vs real femenino",
+      "barcelona vs liga f",
+    ]) {
+      expect(searchEvents([men, women], query)).toEqual([women]);
+    }
+  });
+
+  test("an event without teams is searched whole", () => {
+    expect(search([match("Albany and Utica")], "utica vs albany")).toEqual([
+      "Albany and Utica",
+    ]);
+  });
+
+  test("the best of the two ways to pair the teams counts", () => {
+    const weaker = match("Realeza - Reading");
+    const better = match("Realeza - Real Betis");
+
+    expect(searchEvents([weaker, better], "real vs re")).toEqual([
+      better,
+      weaker,
+    ]);
+  });
+
+  test("a whole word on one side breaks a tie", () => {
+    const weaker = match("Realeza Club - Utica");
+    const better = match("Real Betis - Utica");
+
+    expect(searchEvents([weaker, better], "real vs utica")).toEqual([
+      better,
+      weaker,
+    ]);
+  });
+
   test("the best match of both sides goes first", () => {
     const castilla = match("Real Madrid Castilla - Barcelona");
     const first = match("Barcelona - Real Madrid");

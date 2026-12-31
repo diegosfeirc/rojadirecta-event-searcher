@@ -27,7 +27,10 @@ interface Term {
 
 /** Everything an event is called, by its sources or by the dictionary. */
 interface Searchable {
-  names: readonly Name[];
+  /** The names of each team. Absent when the event has no teams. */
+  teams?: readonly [readonly Name[], readonly Name[]];
+  /** What is of the whole event: its league, and whether it is for women. */
+  shared: readonly Name[];
   /** Apart from the names, because it usually has two of them. */
   title: Name;
 }
@@ -72,7 +75,8 @@ const SEVERAL_NAMES = 0;
  * of the dictionary, like `la u`. An empty query gives every event, and only
  * the first 100 characters count.
  *
- * The sides of `la u vs uc` are searched one by one, and an event needs them all.
+ * The sides of `la u vs uc` are searched one by one, and an event needs them
+ * all. Each one must be a different team, if the event has teams.
  *
  * A word may be only the start of another one. If no event has it at all it is
  * probably a typo, and then the words that look like it count.
@@ -105,8 +109,8 @@ export const searchEvents = (
     return best >= threshold ? best : 0;
   };
   const toTerm = (word: string): Term => {
-    const isWritten = candidates.some(({ names, title }) =>
-      [...names, title].some((name) => scoreWritten(word, name) > 0),
+    const isWritten = candidates.some((candidate) =>
+      allNames(candidate).some((name) => scoreWritten(word, name) > 0),
     );
     const isTypo = !isWritten && word.length >= MIN_LONG_WORD;
     return { word, scoreIn: isTypo ? scoreTypo : scoreWritten };
@@ -118,9 +122,7 @@ export const searchEvents = (
       const rank = rankSides(searchable, terms);
       return rank ? [{ event, rank }] : [];
     })
-    .sort(
-      (a, b) => b.rank.spread - a.rank.spread || b.rank.score - a.rank.score,
-    )
+    .sort((a, b) => compareRanks(a.rank, b.rank))
     .map(({ event }) => event);
 };
 
@@ -154,19 +156,29 @@ const joinRepeated = (words: readonly string[]) =>
   }, []);
 
 const readEvent = (event: SportsEvent): Searchable => {
-  const { sport, teams = [], title, league } = event;
-  const known = [
-    ...teams.map((name) => teamDirectory.find(name, sport).team),
-    findLeague(event, sport),
-  ];
-  const names = [
-    ...teams,
+  const { sport, teams, title, league } = event;
+  const readTeam = (name: string) =>
+    [name, ...knownNames(teamDirectory.find(name, sport).team)].map(readName);
+  const shared = [
     ...(league ? [league] : []),
-    ...known.flatMap((entry) => (entry ? [entry.name, ...entry.aliases] : [])),
+    ...knownNames(findLeague(event, sport)),
     ...(eventMarks(event).women ? ["femenino", "femenina", "women"] : []),
   ];
-  return { names: names.map(readName), title: readName(title) };
+  return {
+    teams: teams && [readTeam(teams[0]), readTeam(teams[1])],
+    shared: shared.map(readName),
+    title: readName(title),
+  };
 };
+
+const knownNames = (entry?: { name: string; aliases: readonly string[] }) =>
+  entry ? [entry.name, ...entry.aliases] : [];
+
+const allNames = ({ teams = [[], []], shared, title }: Searchable) => [
+  ...teams.flat(),
+  ...shared,
+  title,
+];
 
 /** A whole word, the start of one, or the start of several written together, like `colocolo`. */
 const scoreWritten: WordScore = (word, name) => {
@@ -187,9 +199,25 @@ const rankSides = (
   searchable: Searchable,
   sides: readonly (readonly Term[])[],
 ): Rank | undefined => {
+  const { teams, shared, title } = searchable;
+  const [first, second, third] = sides;
+  // With more sides, a separator was part of a name, so nobody knows which is which.
+  if (teams && first && second && !third) {
+    const home = [...teams[0], ...shared];
+    const away = [...teams[1], ...shared];
+    const inOrder = addRanks([rankSide(home, first), rankSide(away, second)]);
+    const swapped = addRanks([rankSide(away, first), rankSide(home, second)]);
+    if (!inOrder || !swapped) return inOrder ?? swapped;
+    return compareRanks(inOrder, swapped) <= 0 ? inOrder : swapped;
+  }
+  const names = [...(teams?.flat() ?? []), ...shared];
+  return addRanks(sides.map((terms) => rankSide(names, terms, title)));
+};
+
+/** None when any of them is missing. */
+const addRanks = (ranks: readonly (Rank | undefined)[]): Rank | undefined => {
   const total: Rank = { spread: 0, score: 0 };
-  for (const terms of sides) {
-    const rank = rankSide(searchable, terms);
+  for (const rank of ranks) {
     if (!rank) return undefined;
     total.spread += rank.spread;
     total.score += rank.score;
@@ -197,10 +225,15 @@ const rankSides = (
   return total;
 };
 
-/** None when a word of the side is nowhere in the event. */
+/** The best one first. */
+const compareRanks = (a: Rank, b: Rank) =>
+  b.spread - a.spread || b.score - a.score;
+
+/** None when a word of the side is nowhere in the names or the title. */
 const rankSide = (
-  { names, title }: Searchable,
+  names: readonly Name[],
   terms: readonly Term[],
+  title: Name = [],
 ): Rank | undefined => {
   const side = terms.map(({ word }) => word).join("");
   if ([...names, title].some((name) => name.join("") === side)) {
