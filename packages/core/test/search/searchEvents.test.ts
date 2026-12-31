@@ -213,6 +213,12 @@ describe("a query with two sides", () => {
     }
   });
 
+  test("a name that has a separator inside can still be found", () => {
+    const events = [match("Malcolm X United - Albany")];
+
+    expect(search(events, "malcolm x united vs albany")).toHaveLength(1);
+  });
+
   test("an event without teams is searched whole", () => {
     expect(search([match("Albany and Utica")], "utica vs albany")).toEqual([
       "Albany and Utica",

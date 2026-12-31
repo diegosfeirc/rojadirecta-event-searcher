@@ -119,6 +119,15 @@ describe("the league of a group", () => {
     }
   });
 
+  test("is the first known one, even if a source changes its own", () => {
+    const changed = { ...english, league: "Chile Primera Division" };
+    const third = { ...english, sources: listing("site-d").sources };
+
+    expect(sourcesOf(mergeEvents([english, changed, third]))).toEqual([
+      ["site-b:1", "site-d:1"],
+    ]);
+  });
+
   const bare = listing("site-a", { league: "Bundesliga" });
   const german = listing("site-b", { league: "Germany Bundesliga" });
   const austrian = listing("site-c", {
