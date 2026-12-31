@@ -94,6 +94,8 @@ describe("other names of teams and leagues", () => {
     ["saint germain", "Paris St. Germain - Lorient", "football"],
     ["la u", "U. de Chile - Cobresal", "football"],
     ["colocolo", "Cobresal - Colo Colo", "football"],
+    ["alemania", "Latvia - Germany", "basketball"],
+    ["estados unidos", "USA - Mexico", "football"],
   ])("%s finds %s", ([query, names, sport]) => {
     expect(
       search(

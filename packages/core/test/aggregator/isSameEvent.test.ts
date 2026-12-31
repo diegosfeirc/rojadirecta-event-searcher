@@ -254,6 +254,70 @@ test.for<[Sport, Listing, Listing]>([
     ["SBV Excelsior - Willem II Tilburg"],
   ],
   ["football", ["Ebro - Espanyol B"], ["CD Ebro - RCD Espanyol B"]],
+  // The short names of Rojadirecta and the long ones of stream2watch.
+  [
+    "basketball",
+    ["Wolves - Warriors", "NBA"],
+    ["Minnesota Timberwolves - Golden State Warriors", "NBA"],
+  ],
+  [
+    "basketball",
+    ["76ers - Clippers", "NBA"],
+    ["Philadelphia 76ers - LA Clippers", "NBA"],
+  ],
+  [
+    "basketball",
+    ["Miss. Valley St. - Texas Tech", "NCAA"],
+    [
+      "Mississippi Valley State Delta Devils - Texas Tech Red Raiders",
+      "College Basketball",
+    ],
+  ],
+  [
+    "basketball",
+    ["Gardner Webb - Kentucky", "NCAA"],
+    ["Gardner-Webb Runnin' Bulldogs - Kentucky Wildcats", "College Basketball"],
+  ],
+  [
+    "basketball",
+    ["Washington St - LSU", "NCAA"],
+    ["Washington State Cougars - LSU Tigers", "College Basketball"],
+  ],
+  [
+    "basketball",
+    ["Cal St Fullerton - BYU", "NCAA"],
+    ["BYU Cougars - Cal State Fullerton Titans", "College Basketball"],
+  ],
+  [
+    "american-football",
+    ["Duke - Arizona", "NCAA"],
+    ["Duke Blue Devils - Arizona Wildcats", "College Football"],
+  ],
+  [
+    "american-football",
+    ["Penn St. - Kentucky", "NCAA"],
+    ["Penn State Nittany Lions - Kentucky Wildcats", "College Football"],
+  ],
+  // Both names differ, so neither would be certain without the dictionary.
+  ["football", ["Man City - Man Utd"], ["Manchester City - Manchester United"]],
+  [
+    "football",
+    ["Newcastle - Tottenham"],
+    ["Newcastle United - Tottenham Hotspur"],
+  ],
+  [
+    "football",
+    ["Hamburger - Bayern Munich"],
+    ["Hamburger SV - FC Bayern München"],
+  ],
+  [
+    "football",
+    ["New England - Columbus Crew"],
+    ["New England Revolution - Columbus"],
+  ],
+  ["football", ["Everton - Palestino"], ["Everton de Viña - CD Palestino"]],
+  ["baseball", ["Yankees - Red Sox"], ["New York Yankees - Boston Red Sox"]],
+  ["handball", ["Hungary - Germany"], ["Hungría - Alemania"]],
   ["tennis", ["A. Zverev - C. Alcaraz"], ["Alexander Zverev - Carlos Alcaraz"]],
 ])("the same event in %s: %s and %s", ([sport, a, b]) => {
   expect(isSameEvent(listed(sport, a), listed(sport, b))).toBe(true);
@@ -265,6 +329,18 @@ test.for<[Sport, Listing, Listing]>([
   ["basketball", ["Michigan - Duke"], ["Michigan State - Duke"]],
   ["american-football", ["Texas - Georgia"], ["Texas Tech - Georgia"]],
   ["basketball", ["Miss. State - Duke"], ["Missouri State - Duke"]],
+  ["basketball", ["Miami - Duke"], ["Miami (OH) - Duke"]],
+  ["basketball", ["USC - Duke"], ["South Carolina - Duke"]],
+  ["american-football", ["Texas - Duke"], ["Texas A&M - Duke"]],
+  ["american-football", ["Texas - Duke"], ["Texas State - Duke"]],
+  ["american-football", ["Texas A&M - Duke"], ["Texas St. - Duke"]],
+  ["american-football", ["Washington - Duke"], ["Washington St. - Duke"]],
+  ["basketball", ["Loyola Chicago - Duke"], ["Loyola Maryland - Duke"]],
+  ["football", ["Man City - Chelsea"], ["Manchester United - Chelsea"]],
+  ["football", ["Inter - Lazio"], ["AC Milan - Lazio"]],
+  ["football", ["Niger - Mali"], ["Nigeria - Mali"]],
+  ["football", ["Congo - Mali"], ["DR Congo - Mali"]],
+  ["football", ["Guinea - Mali"], ["Equatorial Guinea - Mali"]],
   // Without a dictionary, two teams that only look alike are not enough.
   ["volleyball", ["Michigan - Iowa"], ["Michigan State - Iowa State"]],
   ["football", ["Brest - Paris"], ["Brest - Paris Saint-Germain"]],
