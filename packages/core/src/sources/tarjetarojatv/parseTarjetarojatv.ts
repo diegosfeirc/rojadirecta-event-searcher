@@ -2,12 +2,10 @@ import { z } from "zod";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import { readJson } from "../../scraping/readJson.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
-import {
-  readSourceTime,
-  splitLeague,
-  type ParsedSchedule,
-} from "../../scraping/sourceEvents.ts";
+import { readSourceTime } from "../../scraping/sourceDates.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
+import { splitLeague } from "../../scraping/sourceTitles.ts";
 
 export const TARJETAROJATV_SOURCE_ID = "tarjetarojatv";
 

@@ -4,13 +4,11 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import { readJson } from "../../scraping/readJson.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
-import {
-  readSourceTime,
-  resolveHttpUrl,
-  splitTeams,
-  type ParsedSchedule,
-} from "../../scraping/sourceEvents.ts";
+import { resolveHttpUrl } from "../../scraping/resolveHttpUrl.ts";
+import { readSourceTime } from "../../scraping/sourceDates.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
+import { splitTeams } from "../../scraping/sourceTitles.ts";
 
 export const ROJADIRECTA_SOURCE_ID = "rojadirecta";
 /** The zone of the classic pages, whose `startDate` has no offset. */
@@ -36,7 +34,6 @@ const flyembedMatchSchema = z.object({
   teamTwo: z.string().trim().min(1),
   date: z.string().trim().optional(),
   time: z.string().trim().optional(),
-  ts_et: z.number().optional(),
   iframeUrl: z.string().optional(),
   iframe1: z.string().optional(),
   streams: z
@@ -123,11 +120,9 @@ const parseFlyembedJson = (json: unknown, baseUrl: string): ParsedSchedule => {
 };
 
 const readFlyembedStart = ({
-  ts_et,
   date,
   time,
 }: z.infer<typeof flyembedMatchSchema>): Date | undefined => {
-  if (ts_et !== undefined) return new Date(ts_et * 1000);
   if (!date || !time) return undefined;
   return readSourceTime(`${date}T${time.slice(0, 5)}`, FLYEMBED_TIME_ZONE);
 };

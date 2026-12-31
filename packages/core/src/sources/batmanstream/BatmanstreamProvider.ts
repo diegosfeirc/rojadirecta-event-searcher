@@ -14,7 +14,7 @@ import {
   type PageFetcher,
   type PageResponse,
 } from "../../scraping/fetchWithFallback.ts";
-import { resolveHttpUrl } from "../../scraping/sourceEvents.ts";
+import { resolveHttpUrl } from "../../scraping/resolveHttpUrl.ts";
 
 export const BATMANSTREAM_SOURCE_ID = "batmanstream";
 

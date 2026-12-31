@@ -2,12 +2,10 @@ import { load } from "cheerio";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
-import {
-  readSourceTime,
-  splitTeams,
-  type ParsedSchedule,
-} from "../../scraping/sourceEvents.ts";
+import { readSourceTime } from "../../scraping/sourceDates.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
+import { splitTeams } from "../../scraping/sourceTitles.ts";
 import { localDay } from "../../time/localDay.ts";
 
 export const TIROALPALO_SOURCE_ID = "tiroalpalo";

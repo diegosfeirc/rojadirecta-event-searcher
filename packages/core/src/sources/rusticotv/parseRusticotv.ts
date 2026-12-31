@@ -3,18 +3,15 @@ import { AgendaDay } from "../../scraping/AgendaDay.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
-import {
-  resolveHttpUrl,
-  spanishMonth,
-  splitLeague,
-  splitTeams,
-  toIsoDay,
-  type ParsedSchedule,
-} from "../../scraping/sourceEvents.ts";
+import { resolveHttpUrl } from "../../scraping/resolveHttpUrl.ts";
+import { spanishMonth, toIsoDay } from "../../scraping/sourceDates.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
+import { splitLeague, splitTeams } from "../../scraping/sourceTitles.ts";
 import { localDay } from "../../time/localDay.ts";
 
 export const RUSTICOTV_SOURCE_ID = "rusticotv";
+/** A guess: the site does not say its zone, and its agenda was empty on 2026-12-31. */
 const RUSTICOTV_TIME_ZONE = "America/Argentina/Buenos_Aires";
 
 /** Extracts the `agenda.php` iframe URL from the `rusticotv.st` wrapper page. */

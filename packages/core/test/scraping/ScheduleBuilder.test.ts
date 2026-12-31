@@ -166,6 +166,38 @@ test("both games of a double header say their time in the id, whatever their ord
   expect(idsOf([second, first]).reverse()).toEqual(idsOf([first, second]));
 });
 
+test("the second game of a double header keeps its links when the first one leaves the page", () => {
+  const first = buildRow({ startsAt: new Date("2026-12-12T15:00:00Z") });
+  const second = buildRow({
+    startsAt: new Date("2026-12-12T20:00:00Z"),
+    links: [{ url: "/second" }],
+  });
+  const event = buildSchedule([first, second]).events[1];
+  if (!event) throw new Error("There is no second game.");
+
+  const { streamsByEventId } = buildSchedule([second]);
+
+  expect(
+    selectStreamsForEvent(event, "site-a", streamsByEventId).map(
+      ({ url }) => url,
+    ),
+  ).toEqual(["https://site.test/second"]);
+});
+
+test("an id that two games could have leads to neither", () => {
+  const first = buildRow({
+    startsAt: new Date("2026-12-12T15:00:00Z"),
+    links: [{ url: "/first" }],
+  });
+  const second = buildRow({ links: [{ url: "/second" }] });
+  const event = buildSchedule([first]).events[0];
+  if (!event) throw new Error("There is no first game.");
+
+  const { streamsByEventId } = buildSchedule([first, second]);
+
+  expect(selectStreamsForEvent(event, "site-a", streamsByEventId)).toEqual([]);
+});
+
 test("men and women at the same time say their league too", () => {
   const { events, streamsByEventId } = buildSchedule([
     buildRow({ league: "LaLiga", links: [{ url: "/men" }] }),

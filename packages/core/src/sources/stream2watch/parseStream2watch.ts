@@ -4,10 +4,8 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import { readJson } from "../../scraping/readJson.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
-import {
-  splitTeams,
-  type ParsedSchedule,
-} from "../../scraping/sourceEvents.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
+import { splitTeams } from "../../scraping/sourceTitles.ts";
 
 export const STREAM2WATCH_SOURCE_ID = "stream2watch";
 

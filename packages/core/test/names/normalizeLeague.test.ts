@@ -148,3 +148,22 @@ test.each<[string, Sport | undefined]>([
 ])("the sport of the league %s is %s", (league, expected) => {
   expect(findSportOfLeague(league)).toBe(expected);
 });
+
+test("reads the league of a source that does not say its country", () => {
+  expect(
+    normalizeLeague({ league: "Spain Primera Division" }, "football"),
+  ).toEqual({
+    league: "LaLiga",
+    leagueCountry: "ES",
+  });
+  // A contradicting leagueCountry makes the league unknown to the dictionary.
+  expect(
+    normalizeLeague(
+      { league: "Spain Primera Division", leagueCountry: "CL" },
+      "football",
+    ),
+  ).toEqual({
+    league: "Spain Primera Division",
+    leagueCountry: "CL",
+  });
+});

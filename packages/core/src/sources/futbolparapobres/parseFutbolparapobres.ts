@@ -5,13 +5,12 @@ import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
   inferYear,
-  splitLeague,
-  splitTeams,
   toIsoDay,
   spanishMonth,
-  type ParsedSchedule,
-} from "../../scraping/sourceEvents.ts";
+} from "../../scraping/sourceDates.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
+import { splitLeague, splitTeams } from "../../scraping/sourceTitles.ts";
 
 export const FUTBOLPARAPOBRES_SOURCE_ID = "futbolparapobres";
 /** Verified on 2026-12-31 against NBA/NHL games (`Bucks vs Hawks 17:00` = `20:00Z`). */

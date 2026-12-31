@@ -86,7 +86,9 @@ export abstract class ScheduleProvider implements SourceProvider {
 
   /**
    * Reads the schedule from one of the configured URLs.
-   * @throws when the page is not the one it expects: the next URL is tried
+   * @throws ScraperError when the page is not the one it expects: the next URL
+   * is tried. The message does not need the name of the source nor its URL,
+   * which are added here.
    */
   protected abstract readSchedule(
     response: PageResponse,

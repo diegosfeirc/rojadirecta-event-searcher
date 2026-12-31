@@ -8,7 +8,8 @@ import { ScraperError } from "../errors.ts";
 import { isSameEvent } from "../names/isSameEvent.ts";
 import { foldText } from "../names/words.ts";
 import { localDay } from "../time/localDay.ts";
-import { resolveHttpUrl, type ParsedSchedule } from "./sourceEvents.ts";
+import { resolveHttpUrl } from "./resolveHttpUrl.ts";
+import { uniqueStreams, type ParsedSchedule } from "./sourceEvents.ts";
 import { normalizeLanguage } from "./sourceLanguage.ts";
 
 /** One link of a row, as the site writes it. */
@@ -58,7 +59,9 @@ type Group = [Listing, ...Listing[]];
  * time or its place on the page, which change while the event is the same. When
  * two different events end up with the same id, all of them add their start,
  * and their league if they are still equal. Never only the second one, because
- * it would inherit the id of the first when that one leaves the page.
+ * it would inherit the id of the first when that one leaves the page. The
+ * longer ids lead to the links even when the short one is enough, so an event
+ * that was read next to the other one is still found when it is alone.
  */
 export class ScheduleBuilder {
   private readonly sourceId: string;
@@ -121,10 +124,10 @@ export class ScheduleBuilder {
     }
     const streamsByEventId = new Map<string, Stream[]>();
     const events = this.groups.map((group): SportsEvent => {
-      const streams = uniqueStreams(group);
+      const streams = uniqueStreams(group.flatMap(({ streams }) => streams));
       const toRef = (listing: Listing) => ({
         sourceId: this.sourceId,
-        externalId: this.idOf(listing, group),
+        externalId: this.freeIds(listing, group)[0],
       });
       const [{ event }, ...repeated] = group;
       const first = toRef(group[0]);
@@ -133,9 +136,12 @@ export class ScheduleBuilder {
       );
       others.delete(first.externalId);
       const sources: SportsEvent["sources"] = [first, ...others.values()];
-      // Every reference leads to all the links, so the event is found even if
-      // the site changes the order of its rows.
-      for (const ref of sources) {
+      // Every id leads to all the links, so the event is found even if the site
+      // changes the order of its rows.
+      for (const externalId of group.flatMap((listing) =>
+        this.freeIds(listing, group),
+      )) {
+        const ref = { sourceId: this.sourceId, externalId };
         streamsByEventId.set(createEventId(ref), streams);
       }
       return { ...event, id: createEventId(first), sources };
@@ -184,13 +190,13 @@ export class ScheduleBuilder {
     ];
   }
 
-  /** The shortest id of the listing that no other event of the page has. */
-  private idOf(listing: Listing, group: Group): string {
+  /** The ids of the listing that no other event of the page has, the shortest first. */
+  private freeIds(listing: Listing, group: Group): [string, ...string[]] {
     const others = this.groups.filter((other) => other !== group).flat();
-    const isFree = (toId: (listing: Listing) => string) =>
-      others.every((other) => toId(other) !== toId(listing));
-    const toId = [shortId, timedId].find(isFree) ?? fullId;
-    return toId(listing);
+    const [id = fullId(listing), ...longer] = [shortId, timedId, fullId]
+      .filter((toId) => others.every((other) => toId(other) !== toId(listing)))
+      .map((toId) => toId(listing));
+    return [id, ...longer];
   }
 }
 
@@ -204,15 +210,6 @@ const fullId = (listing: Listing) =>
 
 /** Nothing would tell their ids apart, so for the site they are one event. */
 const hasSameFullId = (a: Listing, b: Listing) => fullId(a) === fullId(b);
-
-/** The first stream of each URL. */
-const uniqueStreams = (group: Group): Stream[] => {
-  const byUrl = new Map<string, Stream>();
-  for (const stream of group.flatMap(({ streams }) => streams)) {
-    if (!byUrl.has(stream.url)) byUrl.set(stream.url, stream);
-  }
-  return [...byUrl.values()];
-};
 
 /** HTML breaks a line wherever it wants. */
 const cleanText = (text: string) => text.replace(/\s+/g, " ").trim();
