@@ -278,6 +278,7 @@ test.for<[Sport, Listing, Listing]>([
     ["Barcelona Femení - Espanyol", "Copa Catalunya"],
   ],
   ["football", ["Chile - Peru"], ["Chile U20 - Peru U20"]],
+  ["football", ["Leeds U9 - Liverpool"], ["Leeds - Liverpool"]],
   ["football", ["Chile U17 - Peru U17"], ["Chile U20 - Peru U20"]],
   ["football", ["Al Ahly - Al Hilal"], ["Al Ahli - Al Hilal"]],
   [

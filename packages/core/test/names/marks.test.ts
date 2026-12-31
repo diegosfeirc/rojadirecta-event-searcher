@@ -32,6 +32,8 @@ test.for<[string, string[]]>([
   ["Brazil Paulista sub20 Final", ["20"]],
   ["Sudamericano Sub 17", ["17"]],
   ["Under-21 Euro", ["21"]],
+  ["Manchester United U9", ["9"]],
+  ["Under 9 Cup", ["9"]],
   ["Hannover 96", []],
   ["Schalke 04", []],
 ])("reads the ages of %s", ([text, ages]) => {
