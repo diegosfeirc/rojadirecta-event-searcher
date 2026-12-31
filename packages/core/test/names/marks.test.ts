@@ -34,6 +34,8 @@ test.for<[string, string[]]>([
   ["Under-21 Euro", ["21"]],
   ["Manchester United U9", ["9"]],
   ["Under 9 Cup", ["9"]],
+  ["Chile U21s", ["21"]],
+  ["Under-18s Cup", ["18"]],
   ["Hannover 96", []],
   ["Schalke 04", []],
 ])("reads the ages of %s", ([text, ages]) => {
@@ -42,5 +44,6 @@ test.for<[string, string[]]>([
 
 test("drops every mark and leaves the rest", () => {
   expect(dropMarks("Romania U17 Women")).toBe("romania");
+  expect(dropMarks("Chile U21s")).toBe("chile");
   expect(dropMarks("1. FC Köln")).toBe("1. fc koln");
 });

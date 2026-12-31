@@ -8,9 +8,10 @@ export interface League {
   /**
    * What the sources write, when it can only mean this league: never a name
    * that several countries use, like `Primera Division` or `Championship`. The
-   * bare name is here too when it is that clear, like `LaLiga`. A cup or a phase
-   * inside a league is an alias of it, because two different leagues are never
-   * the same match.
+   * bare name is here too when it is that clear, like `LaLiga`, or when in Chile
+   * it means only one of them, like `Champions League`. A cup or a phase inside
+   * a league is an alias of it, because two different leagues are never the same
+   * match.
    */
   aliases: readonly string[];
   /** For women, even when a source does not write it. */
@@ -30,6 +31,21 @@ const footballLeagues: readonly League[] = [
       "Chilean Primera Division",
       "Liga de Primera",
     ],
+  },
+  {
+    name: "Primera B",
+    country: "CL",
+    aliases: [
+      "Primera B de Chile",
+      "Chile Primera B",
+      "Chilean Primera B",
+      "Chile Liga de Ascenso",
+    ],
+  },
+  {
+    name: "Copa Chile",
+    country: "CL",
+    aliases: ["Copa Chile", "Chile Cup", "Chilean Cup"],
   },
   // America
   {
@@ -71,6 +87,26 @@ const footballLeagues: readonly League[] = [
     country: "PE",
     aliases: ["Liga 1 de Perú", "Peru, Liga 1"],
   },
+  {
+    name: "Primera División",
+    country: "PY",
+    aliases: [
+      "Primera División de Paraguay",
+      "Paraguay Primera Division",
+      "Paraguayan Primera Division",
+      "Copa de Primera",
+    ],
+  },
+  {
+    name: "Primera División",
+    country: "UY",
+    aliases: [
+      "Primera División de Uruguay",
+      "Uruguay Primera Division",
+      "Uruguayan Primera Division",
+      "Liga AUF Uruguaya",
+    ],
+  },
   { name: "Liga MX", country: "MX", aliases: ["Liga MX", "Mexico Liga MX"] },
   {
     name: "MLS",
@@ -80,6 +116,10 @@ const footballLeagues: readonly League[] = [
   {
     name: "Copa Libertadores",
     aliases: ["CONMEBOL Libertadores", "Libertadores"],
+  },
+  {
+    name: "Copa Sudamericana",
+    aliases: ["CONMEBOL Sudamericana", "Sudamericana"],
   },
   // Spain
   {
@@ -132,6 +172,11 @@ const footballLeagues: readonly League[] = [
     ],
     women: true,
   },
+  {
+    name: "Copa del Rey",
+    country: "ES",
+    aliases: ["Copa del Rey", "Spain Copa del Rey", "Spanish Copa del Rey"],
+  },
   // England, Scotland and Wales
   {
     name: "Premier League",
@@ -157,6 +202,17 @@ const footballLeagues: readonly League[] = [
     name: "FA Cup",
     country: "GB-ENG",
     aliases: ["FA Cup", "English FA Cup", "England FA Cup"],
+  },
+  {
+    name: "EFL Cup",
+    country: "GB-ENG",
+    aliases: [
+      "EFL Cup",
+      "English EFL Cup",
+      "England EFL Cup",
+      "Carabao Cup",
+      "English League Cup",
+    ],
   },
   {
     name: "Superliga femenina",
@@ -205,6 +261,16 @@ const footballLeagues: readonly League[] = [
     ],
     age: "20",
   },
+  {
+    name: "Copa Italia",
+    country: "IT",
+    aliases: [
+      "Copa Italia",
+      "Coppa Italia",
+      "Italy Coppa Italia",
+      "Italian Cup",
+    ],
+  },
   // Germany
   {
     name: "Bundesliga",
@@ -244,6 +310,16 @@ const footballLeagues: readonly League[] = [
       "Germany Regionalliga Nordost",
     ],
   },
+  {
+    name: "DFB-Pokal",
+    country: "DE",
+    aliases: [
+      "DFB-Pokal",
+      "Germany DFB Pokal",
+      "German DFB Pokal",
+      "German Cup",
+    ],
+  },
   // France
   {
     name: "Ligue 1",
@@ -254,6 +330,29 @@ const footballLeagues: readonly League[] = [
     name: "Ligue 2",
     country: "FR",
     aliases: ["Ligue 2 de Francia", "France Ligue 2", "French Ligue 2"],
+  },
+  {
+    name: "Copa de Francia",
+    country: "FR",
+    aliases: [
+      "Copa de Francia",
+      "Coupe de France",
+      "France Coupe de France",
+      "French Cup",
+    ],
+  },
+  // Europe. Other continents have a Champions League too, but in Chile the bare
+  // name means this one. If a source means another one, the worst case is a
+  // duplicate, because two known leagues that differ are never merged.
+  { name: "UEFA Champions League", aliases: ["Champions League"] },
+  { name: "UEFA Europa League", aliases: ["Europa League"] },
+  {
+    name: "UEFA Conference League",
+    aliases: [
+      "Conference League",
+      "UEFA Europa Conference League",
+      "Europa Conference League",
+    ],
   },
   // The rest of Europe
   {
@@ -555,6 +654,19 @@ export const leaguesBySport: Readonly<
       aliases: ["NCAA", "College Football", "NCAA Football"],
     },
   ],
+  baseball: [
+    {
+      name: "MLB",
+      country: "US",
+      aliases: [
+        "MLB",
+        "Major League Baseball",
+        "MLB Playoffs",
+        "MLB Regular Season",
+        "MLB World Series",
+      ],
+    },
+  ],
   "ice-hockey": [
     {
       name: "NHL",
@@ -574,6 +686,11 @@ export const leaguesBySport: Readonly<
   ],
   tennis: [
     { name: "Copa Davis", aliases: ["Davis Cup"] },
+    {
+      name: "Billie Jean King Cup femenina",
+      aliases: ["Billie Jean King Cup", "BJK Cup"],
+      women: true,
+    },
     { name: "ATP Finals", aliases: ["ATP Finals Turin"] },
   ],
   volleyball: [

@@ -40,6 +40,19 @@ test.for<[string, LeagueName, Sport?]>([
   ],
   ["College Basketball", { league: "NCAA", leagueCountry: "US" }, "basketball"],
   ["CONMEBOL Libertadores", { league: "Copa Libertadores" }],
+  ["CONMEBOL Sudamericana", { league: "Copa Sudamericana" }],
+  ["Champions League", { league: "UEFA Champions League" }],
+  ["CAF Champions League", { league: "Liga de Campeones de la CAF" }],
+  ["Europa League", { league: "UEFA Europa League" }],
+  ["Chile Primera B", { league: "Primera B", leagueCountry: "CL" }],
+  ["Chile Cup", { league: "Copa Chile", leagueCountry: "CL" }],
+  ["Liga AUF Uruguaya", { league: "Primera División", leagueCountry: "UY" }],
+  [
+    "Paraguay Primera Division",
+    { league: "Primera División", leagueCountry: "PY" },
+  ],
+  ["BJK Cup", { league: "Billie Jean King Cup femenina" }, "tennis"],
+  ["Major League Baseball", { league: "MLB", leagueCountry: "US" }, "baseball"],
 ])("%s is %o", ([league, expected, sport = "football"]) => {
   expect(normalizeLeague({ league }, sport)).toStrictEqual(expected);
 });
@@ -53,6 +66,13 @@ test.for([
   "Bundesliga",
   // Only one league of the dictionary has this name, but other countries use it too.
   "Ligue 1",
+  // Several countries have one too.
+  "Primera B",
+  "League Cup",
+  // Not the one of UEFA, which is the only one that is also "Champions League".
+  "AFC Champions League",
+  "UEFA Women's Champions League",
+  "Women's Champions League",
   "Women's Super League",
   "LaLiga 3",
   "Ekstraklassa",

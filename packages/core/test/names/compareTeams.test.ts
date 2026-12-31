@@ -42,8 +42,12 @@ test.for<[string, string, Sport?]>([
   ["Zverev A.", "Alexander Zverev", "tennis"],
   ["S. Rzeszow", "Stal Rzeszów"],
   ["1. FSV Mainz 05", "FSV Mainz 05"],
+  ["Mainz", "1. FSV Mainz 05"],
+  ["Hannover", "Hannover 96"],
+  ["Heidenheim", "1. FC Heidenheim 1846"],
   ["Widzew Lodz", "Widzew Łódź"],
   ["Espanyol B", "Espanyol II"],
+  ["Espanyol (B)", "Espanyol B"],
   ["Willem II", "Willem II"],
   ["Rosenheim 1860 04", "04 Rosenheim 1860"],
 ])("certainly the same: %s and %s", (pair) => {
@@ -51,13 +55,13 @@ test.for<[string, string, Sport?]>([
 });
 
 test.for<[string, string, Sport?]>([
-  ["Mainz", "1. FSV Mainz 05"],
-  ["Hannover", "Hannover 96"],
-  ["Heidenheim", "1. FC Heidenheim 1846"],
+  ["Albany", "1. FSV Albany 05"],
+  ["Utica", "Utica 96"],
+  ["Syracuse", "1. FC Syracuse 1846"],
   ["Miss. Valley", "Mississippi Valley", "volleyball"],
   ["Leuven", "OH Leuven"],
   ["Grasshopper", "Grasshoppers"],
-  ["Nottingham", "Nottingham Forest"],
+  ["Albany", "Albany Forest"],
   // Similar on purpose: only the other team can settle it.
   ["Sparta", "Spartak"],
   ["Willem", "Willem II"],
@@ -76,6 +80,7 @@ test.for<[string, string, Sport?]>([
   ["U. Catolica", "U. de Chile"],
   ["Al Ahly", "Al Ahli"],
   ["Espanyol", "Espanyol B"],
+  ["Espanyol", "Espanyol (II)"],
   ["Colo-Colo", "Colo-Colo B"],
   ["Hannover 96", "Hannover 97"],
   ["Austria", "Australia"],

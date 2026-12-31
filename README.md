@@ -95,7 +95,7 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
 
 When a match shows up twice, its sources probably write a team in ways that no rule can match. Adding the missing name fixes it:
 
-- A team: add the name to its line in the file of its sport in `packages/core/src/dictionary/`, like `"Portland Trail Blazers": ["Trail Blazers", "Blazers"]`, or add a line if the team is not there. Case, accents, punctuation and `FC` do not matter.
+- A team: add the name to its line in the file of its sport in `packages/core/src/dictionary/`, like `"Portland Trail Blazers": ["Trail Blazers", "Blazers"]`, or add a line if the team is not there. The clubs of football are split in `chileanTeams.ts`, `europeanTeams.ts`, `mlsTeams.ts` and `footballTeams.ts`, the colleges of the United States are in `colleges.ts` and the national teams in `countries.ts`. Case, accents, punctuation and `FC` do not matter.
 - A league: add the name to its `aliases` in `leagues.ts`. Its `name` is what the user sees, without the country, which goes in `country` (`CL`, or `GB-ENG` for England). International competitions have no `country`.
 
 An alias must mean only one team in its sport, or one league. `Racing` or `Primera Division` are not good aliases, because they would hide matches of the others. Two leagues can share a `name`, like the `Bundesliga` of Germany and Austria, if their countries are different. A test fails when two entries share an alias.

@@ -18,6 +18,39 @@ test.for<[string, Sport, string]>([
   ["Paris", "football", "Paris FC"],
   ["Paris St. Germain", "football", "Paris Saint-Germain"],
   ["Colo-Colo Femenino", "football", "Colo-Colo"],
+  ["Dep. Iquique", "football", "Deportes Iquique"],
+  ["D. Copiapó", "football", "Deportes Copiapó"],
+  ["San Luis de Quillota", "football", "San Luis de Quillota"],
+  ["Cal St Fullerton", "basketball", "Cal State Fullerton"],
+  ["UConn", "american-football", "UConn"],
+  ["Miami", "basketball", "Miami (Florida)"],
+  ["Man Utd", "football", "Manchester United"],
+  ["Bayern München", "football", "Bayern Munich"],
+  ["Hertha Berlin", "football", "Hertha BSC"],
+  ["NYCFC", "football", "New York City FC"],
+  ["Oakland A's", "baseball", "Athletics"],
+  ["Alemania", "handball", "Germany"],
+  ["Estados Unidos", "ice-hockey", "United States"],
+  ["Ath. Bilbao", "football", "Athletic Club"],
+  ["Arabia Saudí", "football", "Saudi Arabia"],
+  ["Kazajstán", "football", "Kazakhstan"],
+  ["Nueva Zelandia", "rugby", "New Zealand"],
+  // Easy to swap for one another.
+  ["Eslovaquia", "handball", "Slovakia"],
+  ["Eslovenia", "handball", "Slovenia"],
+  ["Suecia", "handball", "Sweden"],
+  ["Suiza", "handball", "Switzerland"],
+  ["Letonia", "handball", "Latvia"],
+  ["Lituania", "handball", "Lithuania"],
+  ["Islandia", "handball", "Iceland"],
+  ["Irlanda", "handball", "Republic of Ireland"],
+  ["Irlanda del Norte", "handball", "Northern Ireland"],
+  ["Líbano", "handball", "Lebanon"],
+  ["Libia", "handball", "Libya"],
+  ["Corea del Norte", "handball", "North Korea"],
+  ["Corea del Sur", "handball", "South Korea"],
+  ["República Dominicana", "handball", "Dominican Republic"],
+  ["Dominica", "handball", "Dominica"],
 ])("knows %s in %s", ([name, sport, expected]) => {
   expect(teamOf(name, sport)).toBe(expected);
 });
@@ -48,15 +81,33 @@ test("does not choose when an alias means two teams of a sport", () => {
   expect(directory.find("Georgia", "football").team?.name).toBe("Georgia");
 });
 
+// A wrong alias can hide a match, so these stay out of the dictionary.
+test.for<[Sport, string[]]>([
+  // Several clubs have these names, or their sources shorten them like this.
+  ["football", ["Racing", "Atlético", "Deportivo", "San Luis", "Santa Cruz"]],
+  ["football", ["Rangers", "Wanderers", "Recoleta", "Dep. Recoleta"]],
+  ["football", ["Atlanta", "Miami", "San Jose", "Vancouver", "Vancouver FC"]],
+  // A club of Spain, and not the country Grenada. Two countries.
+  ["football", ["Granada", "Corea"]],
+  ["basketball", ["Loyola", "SDSU", "USF", "Seattle", "Wildcats"]],
+])("knows no team in %s called %s", ([sport, names]) => {
+  for (const name of names) expect(teamOf(name, sport)).toBeUndefined();
+});
+
+test("does not choose between the teams that share a name", () => {
+  expect(teamOf("Everton", "football")).toBeUndefined();
+  expect(teamOf("Everton de Viña", "football")).toBe("Everton de Viña del Mar");
+});
+
 describe("reserve teams", () => {
   test("knows the first team of a reserve team", () => {
     expect(teamDirectory.find("Colo-Colo B", "football")).toMatchObject({
       isReserve: true,
       team: { name: "Colo-Colo" },
     });
-    expect(teamDirectory.find("Espanyol B", "football")).toMatchObject({
+    expect(teamDirectory.find("Albany B", "football")).toMatchObject({
       isReserve: true,
-      words: [{ text: "espanyol" }],
+      words: [{ text: "albany" }],
       team: undefined,
     });
   });
