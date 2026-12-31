@@ -1,4 +1,4 @@
-import { SourceUnavailableError } from "../../errors.ts";
+import { ScraperError } from "../../errors.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   ScheduleProvider,
@@ -30,11 +30,7 @@ export class TarjetarojatvProvider extends ScheduleProvider {
     const scheduleUrl = new URL(SCHEDULE_FILE, response.url).href;
     const parsed = parseTarjetarojatv(await fetchNext(scheduleUrl));
     if (!parsed) {
-      throw new SourceUnavailableError(
-        scheduleUrl,
-        "the schedule file is not JSON",
-        { sourceName: this.name },
-      );
+      throw new ScraperError(`${scheduleUrl} is not JSON`);
     }
     return parsed;
   }

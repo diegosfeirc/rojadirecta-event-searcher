@@ -1,4 +1,4 @@
-import { SourceUnavailableError } from "../../errors.ts";
+import { ScraperError } from "../../errors.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   ScheduleProvider,
@@ -25,19 +25,13 @@ export class RusticotvProvider extends ScheduleProvider {
 
     const iframeUrl = findAgendaIframeUrl(response);
     if (!iframeUrl) {
-      throw new SourceUnavailableError(
-        response.url,
+      throw new ScraperError(
         "the page has neither an agenda menu nor an agenda iframe",
-        { sourceName: this.name },
       );
     }
     const parsed = parseRusticotvAgenda(await fetchNext(iframeUrl), now);
     if (!parsed) {
-      throw new SourceUnavailableError(
-        iframeUrl,
-        "the agenda frame contains no menu",
-        { sourceName: this.name },
-      );
+      throw new ScraperError(`the agenda frame ${iframeUrl} contains no menu`);
     }
     return parsed;
   }

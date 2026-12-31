@@ -1,4 +1,4 @@
-import { SourceUnavailableError } from "../../errors.ts";
+import { ScraperError } from "../../errors.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
@@ -29,27 +29,21 @@ export class RojadirectaProvider extends ScheduleProvider {
     // the `flyembed` JSON API.
     const appScriptUrl = findAppScriptUrl(response);
     if (!appScriptUrl) {
-      throw new SourceUnavailableError(
-        response.url,
+      throw new ScraperError(
         "the page has neither events nor a schedule API script",
-        { sourceName: this.name },
       );
     }
     const script = await fetchNext(appScriptUrl);
     const apiUrl = findFlyembedApiUrl(decodeHtml(script.body));
     if (!apiUrl) {
-      throw new SourceUnavailableError(
-        appScriptUrl,
-        "could not find the schedule API URL in app.js",
-        { sourceName: this.name },
+      throw new ScraperError(
+        `could not find the schedule API URL in ${appScriptUrl}`,
       );
     }
     const parsed = parseRojadirecta(await fetchNext(apiUrl));
     if (!parsed) {
-      throw new SourceUnavailableError(
-        apiUrl,
-        "the schedule API returned no events payload",
-        { sourceName: this.name },
+      throw new ScraperError(
+        `the schedule API ${apiUrl} returned no events payload`,
       );
     }
     return parsed;

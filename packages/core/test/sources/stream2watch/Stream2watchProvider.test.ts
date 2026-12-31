@@ -177,3 +177,14 @@ test.each([
     SourceUnavailableError,
   );
 });
+
+test("says once which source failed, and which page did", async () => {
+  const provider = new Stream2watchProvider({
+    urls: [SITE_URL],
+    fetcher: servePages({ [SITE_URL]: sitePage, [API_URL]: "<html></html>" }),
+  });
+
+  await expect(provider.listEvents(WIDE_RANGE)).rejects.toThrow(
+    `Stream2Watch is unavailable at ${SITE_URL}: ${SITE_URL}: ${API_URL} did not answer with JSON`,
+  );
+});

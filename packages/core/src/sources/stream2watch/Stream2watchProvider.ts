@@ -1,4 +1,4 @@
-import { SourceUnavailableError } from "../../errors.ts";
+import { ScraperError } from "../../errors.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   ScheduleProvider,
@@ -29,19 +29,11 @@ export class Stream2watchProvider extends ScheduleProvider {
 
     const apiUrl = findPpvApiUrl(response);
     if (!apiUrl) {
-      throw new SourceUnavailableError(
-        response.url,
-        "the page has no PPV API URL",
-        { sourceName: this.name },
-      );
+      throw new ScraperError("the page has no PPV API URL");
     }
     const parsed = parseStream2watch(await fetchNext(apiUrl));
     if (!parsed) {
-      throw new SourceUnavailableError(
-        apiUrl,
-        "the PPV API did not answer with JSON",
-        { sourceName: this.name },
-      );
+      throw new ScraperError(`${apiUrl} did not answer with JSON`);
     }
     return parsed;
   }
