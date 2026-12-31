@@ -340,8 +340,10 @@ const footballLeagues: readonly League[] = [
       "French Cup",
     ],
   },
-  // Europe. "Champions League" alone is no alias: Africa and Asia have their own.
-  { name: "UEFA Champions League", aliases: [] },
+  // Europe. Other continents have a Champions League too, but in Chile the bare
+  // name means this one. If a source means another one, the worst case is a
+  // duplicate, because two known leagues that differ are never merged.
+  { name: "UEFA Champions League", aliases: ["Champions League"] },
   { name: "UEFA Europa League", aliases: ["Europa League"] },
   {
     name: "UEFA Conference League",

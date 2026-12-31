@@ -41,6 +41,8 @@ test.for<[string, LeagueName, Sport?]>([
   ["College Basketball", { league: "NCAA", leagueCountry: "US" }, "basketball"],
   ["CONMEBOL Libertadores", { league: "Copa Libertadores" }],
   ["CONMEBOL Sudamericana", { league: "Copa Sudamericana" }],
+  ["Champions League", { league: "UEFA Champions League" }],
+  ["CAF Champions League", { league: "Liga de Campeones de la CAF" }],
   ["Europa League", { league: "UEFA Europa League" }],
   ["Chile Primera B", { league: "Primera B", leagueCountry: "CL" }],
   ["Chile Cup", { league: "Copa Chile", leagueCountry: "CL" }],
@@ -64,10 +66,13 @@ test.for([
   "Bundesliga",
   // Only one league of the dictionary has this name, but other countries use it too.
   "Ligue 1",
-  // Several countries, or several continents, have one too.
+  // Several countries have one too.
   "Primera B",
   "League Cup",
-  "Champions League",
+  // Not the one of UEFA, which is the only one that is also "Champions League".
+  "AFC Champions League",
+  "UEFA Women's Champions League",
+  "Women's Champions League",
   "Women's Super League",
   "LaLiga 3",
   "Ekstraklassa",
