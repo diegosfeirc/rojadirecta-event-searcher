@@ -1,7 +1,14 @@
 import { expect, test } from "vitest";
-import { isSameEvent } from "../../src/aggregator/isSameEvent.ts";
-import type { SportsEvent } from "../../src/domain/SportsEvent.ts";
+import {
+  createSameEventRule,
+  isSameEvent,
+} from "../../src/aggregator/isSameEvent.ts";
+import type { Sport, SportsEvent } from "../../src/domain/SportsEvent.ts";
 import { buildEvent } from "../support/domainFixtures.ts";
+import {
+  rojadirectaEvents,
+  stream2watchEvents,
+} from "../support/sourceNames.ts";
 
 const withTeams = (home: string, away: string) =>
   buildEvent({ teams: [home, away], title: `${home} - ${away}` });
@@ -62,7 +69,12 @@ test.for<[string, SportsEvent, SportsEvent]>([
     withTitle("Albany – Syracuse"),
   ],
   [
-    "different leagues",
+    "an abbreviated name",
+    withTeams("U. de Chile", "Colo-Colo"),
+    withTeams("Universidad de Chile", "Colo-Colo"),
+  ],
+  [
+    "different leagues that nobody knows",
     buildEvent({ league: "Primera" }),
     buildEvent({ league: "Chile: 1ª División" }),
   ],
@@ -104,12 +116,6 @@ test.for<[string, SportsEvent, SportsEvent]>([
     "names in different alphabets",
     withTeams("Спартак", "Зенит"),
     withTeams("Динамо", "Зенит"),
-  ],
-  [
-    // Aliases are not known here: only a smarter rule could match these.
-    "an abbreviated name",
-    withTeams("U. de Chile", "Colo-Colo"),
-    withTeams("Universidad de Chile", "Colo-Colo"),
   ],
   ["names without letters", withTeams("?", "-"), withTeams("?", "-")],
   ["TBD teams", withTeams("TBD", "TBD"), withTeams("TBD", "TBD")],
@@ -157,4 +163,211 @@ test.for<[string, SportsEvent, SportsEvent]>([
 ])("different events: %s", ([, a, b]) => {
   expect(isSameEvent(a, b)).toBe(false);
   expect(isSameEvent(b, a)).toBe(false);
+});
+
+/** `Home - Away`, and the league when it matters. */
+type Listing = [names: string, league?: string];
+
+const listed = (sport: Sport, [names, league]: Listing) => {
+  const [home = "", away = ""] = names.split(" - ");
+  return buildEvent({ sport, title: names, teams: [home, away], league });
+};
+
+test.for<[Sport, Listing, Listing]>([
+  [
+    "basketball",
+    ["Blazers - Hawks", "NBA"],
+    ["Portland Trail Blazers - Atlanta Hawks", "NBA"],
+  ],
+  [
+    "basketball",
+    ["Blazers - Hawks", "NBA"],
+    ["Atlanta Hawks - Portland Trail Blazers", "NBA Cup"],
+  ],
+  [
+    "basketball",
+    ["Purude - Iowa State", "NCAA"],
+    ["Iowa State Cyclones - Purdue Boilermakers", "College Basketball"],
+  ],
+  [
+    "ice-hockey",
+    ["Pens - Leafs"],
+    ["Toronto Maple Leafs - Pittsburgh Penguins"],
+  ],
+  [
+    "american-football",
+    ["Titans - Commmanders"],
+    ["Washington Commanders - Tennessee Titans"],
+  ],
+  [
+    "football",
+    ["Elche - Atl. Madrid", "Spain Primera Division"],
+    ["Elche CF - Atlético de Madrid", "La Liga"],
+  ],
+  [
+    "football",
+    ["Paris St. Germain - Lorient", "France Ligue 1"],
+    ["PSG - FC Lorient", "Ligue 1"],
+  ],
+  [
+    "football",
+    ["Koln - Elverberg", "German Bundesliga"],
+    ["1. FC Köln - SV Elversberg", "Germany Bundesliga"],
+  ],
+  [
+    "football",
+    ["Mainz - Union Berlin"],
+    ["1. FSV Mainz 05 - 1. FC Union Berlin"],
+  ],
+  ["football", ["Mainz 05 - Hoffenheim"], ["1. FSV Mainz 05 - Hoffenheim"]],
+  ["football", ["Bochum - 1. FC Heidenheim"], ["Bochum - Heidenheim 1846"]],
+  ["football", ["Hannover - Hertha"], ["Hannover 96 - Hertha"]],
+  [
+    "football",
+    ["England - Ukraine", "FIFA Women's World Cup Qualifying"],
+    ["England Women - Ukraine Women", "World Cup Qualifiers"],
+  ],
+  [
+    "football",
+    ["Barcelona - Espanyol", "Liga F"],
+    ["Barcelona Femení - Espanyol", "Copa Catalunya"],
+  ],
+  [
+    "football",
+    ["Romania - Cameroon", "FIFA U17 World Cup"],
+    ["Romania U17 - Cameroon U17", "Youth"],
+  ],
+  [
+    "football",
+    ["Atalanta - Monza", "Italy Primavera 1"],
+    ["Atalanta U20 - Monza U20", "Youth"],
+  ],
+  ["football", ["Widzew Lodz - Zaglebie"], ["Widzew Łódź - Zagłębie Lubin"]],
+  [
+    "football",
+    ["U. de Chile - U. La Calera"],
+    ["Universidad de Chile - Unión La Calera"],
+  ],
+  [
+    "football",
+    ["Excelsior - Willem II"],
+    ["SBV Excelsior - Willem II Tilburg"],
+  ],
+  ["football", ["Ebro - Espanyol B"], ["CD Ebro - RCD Espanyol B"]],
+  ["tennis", ["A. Zverev - C. Alcaraz"], ["Alexander Zverev - Carlos Alcaraz"]],
+])("the same event in %s: %s and %s", ([sport, a, b]) => {
+  expect(isSameEvent(listed(sport, a), listed(sport, b))).toBe(true);
+  expect(isSameEvent(listed(sport, b), listed(sport, a))).toBe(true);
+});
+
+test.for<[Sport, Listing, Listing]>([
+  ["basketball", ["Michigan - Iowa"], ["Michigan State - Iowa State"]],
+  ["basketball", ["Michigan - Duke"], ["Michigan State - Duke"]],
+  ["american-football", ["Texas - Georgia"], ["Texas Tech - Georgia"]],
+  ["basketball", ["Miss. State - Duke"], ["Missouri State - Duke"]],
+  // Without a dictionary, two teams that only look alike are not enough.
+  ["volleyball", ["Michigan - Iowa"], ["Michigan State - Iowa State"]],
+  ["football", ["Brest - Paris"], ["Brest - Paris Saint-Germain"]],
+  ["football", ["Ebro - Espanyol"], ["Ebro - Espanyol B"]],
+  ["football", ["Limache - U. Catolica"], ["Limache - U. de Chile"]],
+  ["football", ["Chile - Peru"], ["Chile (W) - Peru"]],
+  ["football", ["Chile - Peru"], ["Chile - Peru", "Women's Friendly Match"]],
+  [
+    "football",
+    ["Barcelona - Espanyol", "Spain Primera Division"],
+    ["Barcelona Femení - Espanyol", "Copa Catalunya"],
+  ],
+  ["football", ["Chile - Peru"], ["Chile U20 - Peru U20"]],
+  ["football", ["Leeds U9 - Liverpool"], ["Leeds - Liverpool"]],
+  ["football", ["Chile U17 - Peru U17"], ["Chile U20 - Peru U20"]],
+  ["football", ["Al Ahly - Al Hilal"], ["Al Ahli - Al Hilal"]],
+  [
+    "football",
+    ["Al Ahli - Al Hilal", "CAF African Champions League"],
+    ["Al Ahli - Al Hilal", "Saudi Professional League"],
+  ],
+  [
+    "football",
+    ["Genoa - Parma", "Italy Primavera 1"],
+    ["Genoa - Parma", "Italy Serie A"],
+  ],
+  // The league is unknown to the dictionary, but the first one still is of juniors.
+  [
+    "football",
+    ["Genoa - Parma", "Italy Primavera 1"],
+    ["Genoa - Parma", "Serie A"],
+  ],
+  ["basketball", ["Miami - TBD"], ["Miami - TBD"]],
+])("different events in %s: %s and %s", ([sport, a, b]) => {
+  expect(isSameEvent(listed(sport, a), listed(sport, b))).toBe(false);
+  expect(isSameEvent(listed(sport, b), listed(sport, a))).toBe(false);
+});
+
+test("two leagues with one name are different leagues", () => {
+  const listedIn = (league: string, leagueCountry?: string) =>
+    buildEvent({ league, leagueCountry });
+
+  expect(
+    isSameEvent(listedIn("Bundesliga", "DE"), listedIn("Bundesliga", "AT")),
+  ).toBe(false);
+  expect(
+    isSameEvent(listedIn("Bundesliga", "DE"), listedIn("Austria Bundesliga")),
+  ).toBe(false);
+  expect(
+    isSameEvent(listedIn("Bundesliga", "DE"), listedIn("German Bundesliga")),
+  ).toBe(true);
+  // Nobody knows which one this is, so the league says nothing.
+  expect(
+    isSameEvent(listedIn("Bundesliga"), listedIn("Austria Bundesliga")),
+  ).toBe(true);
+});
+
+test("titles that only look alike are different events", () => {
+  expect(
+    isSameEvent(
+      withTitle("F1 GP Qatar Practice 2"),
+      withTitle("F1 GP Qatar Practice 3"),
+    ),
+  ).toBe(false);
+});
+
+test("among all the real events, only the same matches match", () => {
+  // At one same time, so that nothing but the names keeps them apart.
+  const events = [...rojadirectaEvents, ...stream2watchEvents].map((event) => ({
+    ...event,
+    startsAt: new Date("2026-12-12T15:00:00Z"),
+  }));
+  const matches = events.flatMap((a, index) =>
+    events
+      .slice(index + 1)
+      .filter((b) => a.title !== b.title && isSameEvent(a, b))
+      .map((b) => `${a.title} = ${b.title}`),
+  );
+
+  expect([...new Set(matches)].sort()).toEqual([
+    "Bruins - Devils = Boston Bruins vs. New Jersey Devils",
+    "Cali - America = Cali - America de Cali",
+    "Chicago Fire - Charlotte = Charlotte - Chicago Fire",
+    "Knicks - Heat = Heat - Knicks",
+    "Koln - Elverberg = FC Koln - Elversberg",
+    "Lightning - Senators = Senators - Lightning",
+    "NFL Redzone = NFL RedZone",
+    "Nashville - Cincinnati = Cincinnati - Nashville",
+    "Oilers - Kraken = Kraken - Oilers",
+    "Ramat Hasharon - PAOK = PAOK - Ramat Hasharon",
+    "Whitecaps - Real Salt Lake = Real Salt Lake - Vancouver Whitecaps",
+    "Zurich - Grasshopper = Zurich - Grasshoppers",
+  ]);
+});
+
+test("the threshold decides how alike the second team must be", () => {
+  const a = withTeams("Albany", "Kuressaare");
+  const b = withTeams("Albany", "Kuresare");
+
+  expect(isSameEvent(a, b)).toBe(true);
+  expect(createSameEventRule({ nameThreshold: 0.9 })(a, b)).toBe(false);
+});
+
+test.for([-1, 1.5, NaN])("rejects the threshold %d", (nameThreshold) => {
+  expect(() => createSameEventRule({ nameThreshold })).toThrow(RangeError);
 });

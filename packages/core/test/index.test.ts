@@ -6,16 +6,23 @@ vi.mock("playwright", () => {
   throw new Error("The root entry loaded playwright.");
 });
 
-test("the root entry exports the domain, the aggregator and the ranking, and loads without Playwright", async () => {
+test("the root entry exports the domain, the aggregator, the ranking, the search and the times, and loads without Playwright", async () => {
   const core = await import("../src/index.ts");
 
   expect(Object.keys(core).sort()).toEqual([
+    "CHILE_TIME_ZONE",
     "SourceAggregator",
     "SourceTimeoutError",
+    "chileDay",
     "createEventId",
+    "createSameEventRule",
+    "formatChileTime",
+    "normalizeLeague",
+    "parseSourceTime",
     "rankStreams",
     "scoreStream",
     "scoringPreferencesSchema",
+    "searchEvents",
     "sourceIdSchema",
     "sourceReferenceSchema",
     "sportSchema",

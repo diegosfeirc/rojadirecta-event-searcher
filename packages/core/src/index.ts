@@ -6,7 +6,11 @@ export {
   type AggregatorOptions,
   type SourceRun,
 } from "./aggregator/SourceAggregator.ts";
-export type { SameEventRule } from "./aggregator/isSameEvent.ts";
+export {
+  createSameEventRule,
+  type SameEventOptions,
+  type SameEventRule,
+} from "./aggregator/isSameEvent.ts";
 export {
   sourceIdSchema,
   sourceReferenceSchema,
@@ -41,3 +45,11 @@ export {
   type ScoringPreferences,
 } from "./ranking/scoringPreferences.ts";
 export { SourceTimeoutError } from "./errors.ts";
+export { normalizeLeague, type LeagueName } from "./names/normalizeLeague.ts";
+export { searchEvents, type SearchOptions } from "./search/searchEvents.ts";
+export {
+  CHILE_TIME_ZONE,
+  chileDay,
+  formatChileTime,
+} from "./time/chileTime.ts";
+export { parseSourceTime } from "./time/parseSourceTime.ts";

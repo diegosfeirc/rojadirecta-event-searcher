@@ -70,19 +70,32 @@ The `CI` workflow runs on every pull request. Its single `verify` job runs lint,
 
 Each workspace keeps its tests in a `test/` folder that mirrors its sources, never next to them.
 
-- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model, the source aggregator and the stream ranking, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
-  - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the API of the domain, the aggregator and the ranking, and the `scrape` command, which are the entry points.
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model, the source aggregator, the stream ranking, the event search and the times of Chile, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
+  - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the API of everything that needs no browser, and the `scrape` command, which are the entry points.
   - `src/config.ts`: the zod schema of the environment variables and `loadConfig`, which turns them into a typed `Config`. Only the entry points call it: everything else receives plain parameters.
   - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
   - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
   - `src/aggregator/`: asks several sources at once, each with a time limit, merges the events that are the same match and reports how each source did. It knows no website: it receives the providers.
+  - `src/search/`: finds events by any name of their teams or league, and forgives typos. It loads the whole dictionary, so call it from the server.
   - `src/ranking/`: scores a stream from 0 to 1 and sorts the streams of an event from the best to the worst. The score is the weighted average of quality, language, latency, ads and the stability of the source, with quality first by default. Data that is not known scores in the middle, so it beats bad data and loses to good data, except an unknown language, which scores half of the last preferred one and so loses to every language of the list. Weights and preferred languages come from `scoringPreferencesSchema`.
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.
+  - `src/names/`: reads the names of teams and leagues, and tells which ones are the same.
+  - `src/dictionary/`: the other names of teams and leagues. It is only data (see below).
+  - `src/time/`: turns the local time of a site into an instant, and an instant into the day and time of Chile.
   - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder of core, and a test checks that the root entry never loads Playwright.
   - `src/errors.ts`: the typed errors.
   - `test/`: the tests, with the fake site, the page builders and the `FakeProvider` they share in `test/support/`.
 - `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
 - `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`, and the e2e tests in `test/e2e/`.
+
+### Adding the other name of a team or league
+
+When a match shows up twice, its sources probably write a team in ways that no rule can match. Adding the missing name fixes it:
+
+- A team: add the name to its line in the file of its sport in `packages/core/src/dictionary/`, like `"Portland Trail Blazers": ["Trail Blazers", "Blazers"]`, or add a line if the team is not there. Case, accents, punctuation and `FC` do not matter.
+- A league: add the name to its `aliases` in `leagues.ts`. Its `name` is what the user sees, without the country, which goes in `country` (`CL`, or `GB-ENG` for England). International competitions have no `country`.
+
+An alias must mean only one team in its sport, or one league. `Racing` or `Primera Division` are not good aliases, because they would hide matches of the others. Two leagues can share a `name`, like the `Bundesliga` of Germany and Austria, if their countries are different. A test fails when two entries share an alias.
