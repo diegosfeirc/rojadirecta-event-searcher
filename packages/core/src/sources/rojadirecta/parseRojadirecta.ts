@@ -5,10 +5,12 @@ import type { Stream } from "../../domain/Stream.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
+  addUniqueStreams,
   buildExternalId,
-  deduplicateSourceEvents,
+  deduplicateSchedule,
   resolveHttpUrl,
   splitTeams,
+  type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { normalizeLanguage } from "../../scraping/sourceLanguage.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
@@ -45,10 +47,7 @@ const flyembedPayloadSchema = z.object({
   matches: z.array(flyembedMatchSchema),
 });
 
-export interface ParsedSourcePage {
-  events: SportsEvent[];
-  streamsByEventId: Map<string, Stream[]>;
-}
+export type ParsedSourcePage = ParsedSchedule;
 
 export interface RojadirectaParseOptions {
   /** Time zone for `schema.org/SportsEvent` `startDate` without offset. */
@@ -168,10 +167,10 @@ const parseFlyembedJson = (
     for (const s of match.streams ?? []) {
       addStream(s.link ?? s.url, s.language);
     }
-    mergeStreams(streamsByEventId, id, candidateStreams);
+    addUniqueStreams(streamsByEventId, id, candidateStreams);
   }
 
-  return finalizeEvents(rawEvents, streamsByEventId);
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };
 
 const readFlyembedStart = (
@@ -255,10 +254,10 @@ const parseSchemaOrgEvents = (
         ...(language ? { language } : {}),
       });
     });
-    mergeStreams(streamsByEventId, id, streams);
+    addUniqueStreams(streamsByEventId, id, streams);
   });
 
-  return finalizeEvents(rawEvents, streamsByEventId);
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };
 
 const parseTrEventCards = (
@@ -274,10 +273,10 @@ const parseTrEventCards = (
     const parsed = readTrEventCard($, $(el), baseUrl, timeZone, referenceDate);
     if (!parsed) return;
     rawEvents.push(parsed.event);
-    mergeStreams(streamsByEventId, parsed.event.id, parsed.streams);
+    addUniqueStreams(streamsByEventId, parsed.event.id, parsed.streams);
   });
 
-  return finalizeEvents(rawEvents, streamsByEventId);
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };
 
 const readTrEventCard = (
@@ -353,28 +352,4 @@ const readTrEventCard = (
     },
     streams,
   };
-};
-
-const mergeStreams = (
-  streamsByEventId: Map<string, Stream[]>,
-  eventId: string,
-  incoming: readonly Stream[],
-) => {
-  const existing = streamsByEventId.get(eventId) ?? [];
-  const seen = new Set(existing.map((s) => s.url));
-  for (const stream of incoming) {
-    if (!seen.has(stream.url)) {
-      seen.add(stream.url);
-      existing.push(stream);
-    }
-  }
-  streamsByEventId.set(eventId, existing);
-};
-
-const finalizeEvents = (
-  rawEvents: readonly SportsEvent[],
-  streamsByEventId: Map<string, Stream[]>,
-): ParsedSourcePage => {
-  const events = deduplicateSourceEvents(rawEvents);
-  return { events, streamsByEventId };
 };

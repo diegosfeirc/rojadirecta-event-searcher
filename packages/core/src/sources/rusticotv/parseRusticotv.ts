@@ -5,11 +5,12 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   buildExternalId,
-  deduplicateSourceEvents,
+  deduplicateSchedule,
   inferYear,
   resolveHttpUrl,
   spanishMonth,
   splitTeams,
+  type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
 import { parseSourceTime } from "../../time/parseSourceTime.ts";
@@ -17,10 +18,7 @@ import { parseSourceTime } from "../../time/parseSourceTime.ts";
 export const RUSTICOTV_SOURCE_ID = "rusticotv";
 export const RUSTICOTV_TIME_ZONE = "America/Argentina/Buenos_Aires";
 
-export interface ParsedRusticotvPage {
-  events: SportsEvent[];
-  streamsByEventId: Map<string, Stream[]>;
-}
+export type ParsedRusticotvPage = ParsedSchedule;
 
 /** Extracts the `agenda.php` iframe URL from the `rusticotv.st` wrapper page. */
 export const findAgendaIframeUrl = (
@@ -119,8 +117,5 @@ export const parseRusticotvAgenda = (
     if (streams.length > 0) streamsByEventId.set(id, streams);
   });
 
-  return {
-    events: deduplicateSourceEvents(rawEvents),
-    streamsByEventId,
-  };
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };

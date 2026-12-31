@@ -117,6 +117,15 @@ test("parses schema.org SportsEvent HTML with mixed encoding, dedupe, Madrid tim
     "hr",
     undefined,
   ]);
+
+  // Merging Zurich - Grasshopper / Grasshoppers preserves streams from both rows.
+  const zurich = events.find((e) => e.title === "Zurich - Grasshopper");
+  expect(zurich).toBeDefined();
+  const zurichStreams = await provider.getStreams(zurich!);
+  expect(zurichStreams.map((s) => s.url)).toEqual([
+    "https://stream.example/zurich-1",
+    "https://stream.example/zurich-2",
+  ]);
 });
 
 test("falls back to the next configured URL when the first one fails", async () => {

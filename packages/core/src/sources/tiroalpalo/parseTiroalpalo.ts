@@ -5,9 +5,10 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   buildExternalId,
-  deduplicateSourceEvents,
+  deduplicateSchedule,
   resolveHttpUrl,
   splitTeams,
+  type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
 import { parseSourceTime } from "../../time/parseSourceTime.ts";
@@ -15,10 +16,7 @@ import { parseSourceTime } from "../../time/parseSourceTime.ts";
 export const TIROALPALO_SOURCE_ID = "tiroalpalo";
 export const TIROALPALO_TIME_ZONE = "Europe/Madrid";
 
-export interface ParsedTiroalpaloPage {
-  events: SportsEvent[];
-  streamsByEventId: Map<string, Stream[]>;
-}
+export type ParsedTiroalpaloPage = ParsedSchedule;
 
 /** Parses `tiroalpaloffic.net/directo` (`li.list-group-item > h3 > a`). */
 export const parseTiroalpalo = (
@@ -89,8 +87,5 @@ export const parseTiroalpalo = (
     }
   });
 
-  return {
-    events: deduplicateSourceEvents(rawEvents),
-    streamsByEventId,
-  };
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };

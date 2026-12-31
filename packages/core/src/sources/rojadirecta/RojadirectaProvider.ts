@@ -12,7 +12,10 @@ import {
   readFirstWorkingUrl,
   type PageFetcher,
 } from "../../scraping/fetchWithFallback.ts";
-import { filterEventsInRange } from "../../scraping/sourceEvents.ts";
+import {
+  filterEventsInRange,
+  selectStreamsForEvent,
+} from "../../scraping/sourceEvents.ts";
 import {
   findAppScriptUrl,
   findFlyembedApiUrl,
@@ -57,21 +60,9 @@ export class RojadirectaProvider implements SourceProvider {
     event: SportsEvent,
     options: RequestOptions = {},
   ): Promise<Stream[]> {
-    const ownRefs = event.sources.filter((ref) => ref.sourceId === this.id);
-    if (ownRefs.length === 0) return [];
+    if (!event.sources.some((ref) => ref.sourceId === this.id)) return [];
     const { streamsByEventId } = await this.loadSchedule(options.signal);
-    const seen = new Set<string>();
-    const streams: Stream[] = [];
-    for (const ref of ownRefs) {
-      const key = `${this.id}:${ref.externalId}`;
-      for (const stream of streamsByEventId.get(key) ?? []) {
-        if (!seen.has(stream.url)) {
-          seen.add(stream.url);
-          streams.push(stream);
-        }
-      }
-    }
-    return streams;
+    return selectStreamsForEvent(event, this.id, streamsByEventId);
   }
 
   private loadSchedule(signal?: AbortSignal): Promise<ParsedSourcePage> {

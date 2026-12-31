@@ -5,11 +5,12 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   buildExternalId,
-  deduplicateSourceEvents,
+  deduplicateSchedule,
   inferYear,
   resolveHttpUrl,
   spanishMonth,
   splitTeams,
+  type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
 import { parseSourceTime } from "../../time/parseSourceTime.ts";
@@ -18,10 +19,7 @@ export const FUTBOLPARAPOBRES_SOURCE_ID = "futbolparapobres";
 /** Verified on 2026-12-31 against NBA/NHL games (`Bucks vs Hawks 17:00` = `20:00Z`). */
 export const FUTBOLPARAPOBRES_TIME_ZONE = "America/Santiago";
 
-export interface ParsedFutbolparapobresPage {
-  events: SportsEvent[];
-  streamsByEventId: Map<string, Stream[]>;
-}
+export type ParsedFutbolparapobresPage = ParsedSchedule;
 
 /**
  * Parses the raw HTML of `futbolparapobres.com` (`ul.menu`) without executing
@@ -110,8 +108,5 @@ export const parseFutbolparapobres = (
     }
   });
 
-  return {
-    events: deduplicateSourceEvents(rawEvents),
-    streamsByEventId,
-  };
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };

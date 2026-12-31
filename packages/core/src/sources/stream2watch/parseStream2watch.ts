@@ -6,9 +6,10 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   buildExternalId,
-  deduplicateSourceEvents,
+  deduplicateSchedule,
   resolveHttpUrl,
   splitTeams,
+  type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { normalizeLanguage } from "../../scraping/sourceLanguage.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
@@ -46,10 +47,7 @@ const ppvPayloadSchema = z.object({
   ),
 });
 
-export interface ParsedStream2watchPage {
-  events: SportsEvent[];
-  streamsByEventId: Map<string, Stream[]>;
-}
+export type ParsedStream2watchPage = ParsedSchedule;
 
 /** Extracts the `api.ppv.st` base URL referenced in `stream2watch.sbs` HTML scripts. */
 export const findPpvApiUrl = (response: PageResponse): string | undefined => {
@@ -138,10 +136,7 @@ const parsePpvJson = (
     }
   }
 
-  return {
-    events: deduplicateSourceEvents(rawEvents),
-    streamsByEventId,
-  };
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };
 
 const parseMatchCards = (
@@ -203,10 +198,7 @@ const parseMatchCards = (
     }
   });
 
-  return {
-    events: deduplicateSourceEvents(rawEvents),
-    streamsByEventId,
-  };
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };
 
 const parseCardStart = (

@@ -1,5 +1,6 @@
 import type { TimeRange } from "../domain/SourceProvider.ts";
 import type { SportsEvent } from "../domain/SportsEvent.ts";
+import type { Stream } from "../domain/Stream.ts";
 import { isCertainlySameTeam, isSimilarTeam } from "../names/compareTeams.ts";
 import { eventMarks } from "../names/eventMarks.ts";
 import { findLeague } from "../names/normalizeLeague.ts";
@@ -61,9 +62,55 @@ export const resolveHttpUrl = (
   }
 };
 
+export interface ParsedSchedule {
+  events: SportsEvent[];
+  streamsByEventId: Map<string, Stream[]>;
+}
+
+/** Appends distinct streams (by URL) for `eventId`. */
+export const addUniqueStreams = (
+  streamsByEventId: Map<string, Stream[]>,
+  eventId: string,
+  incoming: readonly Stream[],
+): void => {
+  if (incoming.length === 0) return;
+  const existing = streamsByEventId.get(eventId) ?? [];
+  const seen = new Set(existing.map((stream) => stream.url));
+  for (const stream of incoming) {
+    if (!seen.has(stream.url)) {
+      seen.add(stream.url);
+      existing.push(stream);
+    }
+  }
+  streamsByEventId.set(eventId, existing);
+};
+
+/** Returns distinct streams belonging to `sourceId`'s references in `event`. */
+export const selectStreamsForEvent = (
+  event: SportsEvent,
+  sourceId: string,
+  streamsByEventId: ReadonlyMap<string, readonly Stream[]>,
+): Stream[] => {
+  const seen = new Set<string>();
+  const streams: Stream[] = [];
+  for (const ref of event.sources) {
+    if (ref.sourceId !== sourceId) continue;
+    for (const stream of streamsByEventId.get(
+      `${sourceId}:${ref.externalId}`,
+    ) ?? []) {
+      if (!seen.has(stream.url)) {
+        seen.add(stream.url);
+        streams.push(stream);
+      }
+    }
+  }
+  return streams;
+};
+
 /**
  * Removes duplicate events listed by the same source (for example
- * `Zurich - Grasshopper` and `Zurich - Grasshoppers`), keeping the first one.
+ * `Zurich - Grasshopper` and `Zurich - Grasshoppers`), keeping the first one
+ * and merging distinct streams from dropped duplicates into the kept event.
  * The aggregator intentionally never merges inside a single source.
  */
 export const deduplicateSourceEvents = (
@@ -76,6 +123,28 @@ export const deduplicateSourceEvents = (
     }
   }
   return kept;
+};
+
+/** Deduplicates a parsed schedule while preserving streams from merged duplicates. */
+export const deduplicateSchedule = (
+  events: readonly SportsEvent[],
+  rawStreams: ReadonlyMap<string, readonly Stream[]>,
+): ParsedSchedule => {
+  const kept: SportsEvent[] = [];
+  const streamsByEventId = new Map<string, Stream[]>();
+  for (const event of events) {
+    const existing = kept.find((candidate) =>
+      isDuplicateInSource(candidate, event),
+    );
+    const targetId = existing ? existing.id : event.id;
+    if (!existing) kept.push(event);
+    addUniqueStreams(
+      streamsByEventId,
+      targetId,
+      rawStreams.get(event.id) ?? [],
+    );
+  }
+  return { events: kept, streamsByEventId };
 };
 
 const isDuplicateInSource = (a: SportsEvent, b: SportsEvent): boolean => {

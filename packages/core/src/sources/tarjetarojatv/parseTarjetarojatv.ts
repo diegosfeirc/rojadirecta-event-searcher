@@ -5,10 +5,11 @@ import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
   buildExternalId,
-  deduplicateSourceEvents,
+  deduplicateSchedule,
   inferYear,
   resolveHttpUrl,
   splitTeams,
+  type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { normalizeLanguage } from "../../scraping/sourceLanguage.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
@@ -18,10 +19,7 @@ export const TARJETAROJATV_SOURCE_ID = "tarjetarojatv";
 /** On 2026-12-31, `tarjetarojatv.bid` rendered times in the browser's local zone (America/Santiago). */
 export const TARJETAROJATV_TIME_ZONE = "America/Santiago";
 
-export interface ParsedTarjetarojatvPage {
-  events: SportsEvent[];
-  streamsByEventId: Map<string, Stream[]>;
-}
+export type ParsedTarjetarojatvPage = ParsedSchedule;
 
 /** Parses `tarjetarojatv.bid` server-rendered `article.tr-event-card` HTML. */
 export const parseTarjetarojatv = (
@@ -111,8 +109,5 @@ export const parseTarjetarojatv = (
     if (streams.length > 0) streamsByEventId.set(id, streams);
   });
 
-  return {
-    events: deduplicateSourceEvents(rawEvents),
-    streamsByEventId,
-  };
+  return deduplicateSchedule(rawEvents, streamsByEventId);
 };
