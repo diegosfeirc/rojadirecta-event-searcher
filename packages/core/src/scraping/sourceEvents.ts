@@ -35,9 +35,15 @@ export const filterEventsInRange = (
   });
 };
 
-/** Splits titles like `"A - B"`, `"A vs B"`, `"A vs. B"` or `"A at B"`. */
-export const splitTeams = (title: string): [string, string] | undefined => {
-  const parts = title.split(/\s+(?:-|vs\.?|at)\s+/i);
+/** `"A - B"`, `"A vs B"` or `"A vs. B"`: what most sites write. */
+const TEAM_SEPARATOR = /\s+(?:-|vs\.?)\s+/i;
+
+/** Splits a title into its two sides. A site that writes them in another way gives its own separator. */
+export const splitTeams = (
+  title: string,
+  separator = TEAM_SEPARATOR,
+): [string, string] | undefined => {
+  const parts = title.split(separator);
   if (parts.length !== 2) return undefined;
   const home = parts[0]?.trim() ?? "";
   const away = parts[1]?.trim() ?? "";

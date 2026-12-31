@@ -78,7 +78,7 @@ export const DEFAULT_SOURCE_URLS: Record<
   readonly [string, ...string[]]
 > = {
   rojadirecta: ["https://lrojadirecta.com/"],
-  stream2watch: ["https://stream2watch.sbs/"],
+  stream2watch: ["https://api.ppv.st/api/streams", "https://stream2watch.sbs/"],
   rusticotv: ["https://rusticotv.st/"],
   futbolparatodostv: ["https://futbolparatodostv.la"],
   futbolparapobres: [

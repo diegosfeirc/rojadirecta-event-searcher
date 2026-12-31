@@ -1,70 +1,179 @@
-import { readFileSync } from "node:fs";
-import { expect, test, vi } from "vitest";
-import { sportsEventSchema } from "../../../src/domain/SportsEvent.ts";
+import { expect, test } from "vitest";
+import {
+  sportsEventSchema,
+  type SportsEvent,
+} from "../../../src/domain/SportsEvent.ts";
 import { streamSchema } from "../../../src/domain/Stream.ts";
-import type { PageFetcher } from "../../../src/scraping/fetchWithFallback.ts";
+import { SourceUnavailableError } from "../../../src/errors.ts";
 import { Stream2watchProvider } from "../../../src/sources/stream2watch/Stream2watchProvider.ts";
+import {
+  readFixture,
+  servePages,
+  WIDE_RANGE,
+} from "../../support/fixturePages.ts";
 
-const readFixture = (name: string) =>
-  new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
+const SITE_URL = "https://stream2watch.sbs/";
+const API_URL = "https://api.ppv.st/api/streams";
 
-const WIDE_RANGE = {
-  from: new Date("2026-01-01T00:00:00Z"),
-  to: new Date("2028-01-01T00:00:00Z"),
-};
+// Real answers of the servers on 2026-12-31, only with fewer items.
+const sitePage = readFixture(import.meta.url, "stream2watch.html");
+const apiAnswer = readFixture(import.meta.url, "ppv-streams.json");
 
-test("parses stream2watch HTML match cards fixture", async () => {
-  const fetcher = vi.fn<PageFetcher>((url) =>
-    Promise.resolve({
-      url,
-      body: readFixture("stream2watch.html"),
-      contentType: "text/html",
-    }),
-  );
-  const provider = new Stream2watchProvider({
-    urls: ["https://stream2watch.sbs/"],
-    fetcher,
+const createProvider = (answer: string | Uint8Array = apiAnswer) =>
+  new Stream2watchProvider({
+    urls: [API_URL],
+    fetcher: servePages({ [API_URL]: answer }),
   });
 
-  const events = await provider.listEvents(WIDE_RANGE);
-  expect(events).toHaveLength(3);
-  for (const event of events) {
-    expect(sportsEventSchema.safeParse(event).success).toBe(true);
-    expect(event.sources[0].sourceId).toBe("stream2watch");
-  }
-  const den = events.find((e) => e.title.includes("Denver Nuggets"));
-  expect(den?.sport).toBe("basketball");
-  expect(den?.league).toBe("NBA");
-
-  const streams = await provider.getStreams(den!);
-  expect(streams).toHaveLength(1);
-  expect(streamSchema.safeParse(streams[0]).success).toBe(true);
-  expect(streams[0]?.url).toContain("https://stream2watch.sbs/event?");
+/** An item of the API; each test replaces only the fields it is about. */
+const buildItem = (overrides: Record<string, unknown> = {}) => ({
+  id: 1,
+  name: "Liverpool vs. Arsenal",
+  tag: "Premier League",
+  starts_at: 1798902000,
+  always_live: 0,
+  locale: "en",
+  category_name: "Football",
+  iframe: "https://streamer.st/embed/pl/liv-ars",
+  substreams: [],
+  ...overrides,
 });
 
-test("parses PPV JSON fixture, skips 24/7 channels, and extracts substreams", async () => {
-  const fetcher = vi.fn<PageFetcher>((url) =>
-    Promise.resolve({
-      url,
-      body: readFixture("ppv-streams.json"),
-      contentType: "application/json",
-    }),
-  );
-  const provider = new Stream2watchProvider({
-    urls: ["https://api.ppv.st/api/streams"],
-    fetcher,
+const answerWith = (...items: unknown[]) =>
+  JSON.stringify({
+    success: true,
+    streams: [{ category: "Any", always_live: false, streams: items }],
   });
 
-  const events = await provider.listEvents(WIDE_RANGE);
-  // NFL Network (always_live: 1) must be excluded.
-  expect(events).toHaveLength(2);
-  expect(events.some((e) => e.title.includes("NFL Network"))).toBe(false);
+const listOne = async (item: Record<string, unknown>) => {
+  const [event] = await createProvider(answerWith(buildItem(item))).listEvents(
+    WIDE_RANGE,
+  );
+  return event;
+};
 
-  const bucks = events.find((e) => e.title.includes("Milwaukee Bucks"));
-  expect(bucks?.startsAt.toISOString()).toBe("2026-12-31T20:00:00.000Z");
-  const streams = await provider.getStreams(bucks!);
-  expect(streams.length).toBeGreaterThanOrEqual(2);
-  for (const stream of streams) {
-    expect(streamSchema.safeParse(stream).success).toBe(true);
+const summaryOf = ({
+  sources,
+  sport,
+  league,
+  startsAt,
+  title,
+  teams,
+}: SportsEvent) =>
+  [
+    sources[0].externalId,
+    sport,
+    league,
+    startsAt.toISOString(),
+    teams?.join(" / ") ?? `(${title})`,
+  ].join(" | ");
+
+test("reads the events of the API and leaves out the channels that are always on", async () => {
+  const events = await createProvider().listEvents(WIDE_RANGE);
+
+  expect(events.map(summaryOf)).toEqual([
+    "34269 | american-football | NFL | 2027-01-01T01:15:00.000Z | Baltimore Ravens / Cincinnati Bengals",
+    "34459 | basketball | NBA | 2026-12-31T23:00:00.000Z | Brooklyn Nets / Sacramento Kings",
+    "34473 | other | Darts | 2027-01-01T12:30:00.000Z | (2026/27 World Championships | Day 18 - Afternoon Session)",
+    "34326 | football | LaLiga | 2027-01-02T13:00:00.000Z | Rayo Vallecano / Atlético Madrid",
+    "34376 | football | Ligue 1 | 2027-01-02T16:00:00.000Z | Brest / Marseille",
+    "34511 | ice-hockey | IIHF World Juniors | 2026-12-31T23:00:00.000Z | Czechia / Canada",
+    "33049 | other | PPV | 2027-01-01T01:00:00.000Z | (Kill Tony LIVE New Year's Eve 2026)",
+    "34388 | other | Wrestling | 2027-01-02T01:00:00.000Z | (WWE Friday Night Smackdown)",
+  ]);
+  for (const event of events) {
+    expect(sportsEventSchema.safeParse(event).error).toBeUndefined();
   }
+});
+
+test("gives every feed of an event, with its language and its quality when it is known", async () => {
+  const provider = createProvider();
+  const events = await provider.listEvents(WIDE_RANGE);
+  const streamsOf = async (externalId: string) => {
+    const event = events.find(
+      ({ sources }) => sources[0].externalId === externalId,
+    );
+    const streams = event ? await provider.getStreams(event) : [];
+    for (const stream of streams) {
+      expect(streamSchema.safeParse(stream).error).toBeUndefined();
+    }
+    return streams.map(({ url, language, quality }) => [
+      url.replace("https://streamer.st/embed/", ""),
+      language,
+      quality,
+    ]);
+  };
+
+  expect(await streamsOf("34459")).toEqual([
+    ["nba/2026-12-31/bkn-sac", "en", undefined],
+    ["nba/2026-12-31/bkn-sac_540p", "en", 540],
+    ["nba/2026-12-31/bkn-sac/away", "en", undefined],
+    ["nba/2026-12-31/bkn-sac/away_540p", "en", 540],
+  ]);
+  // The API says `en-ca` for this one.
+  expect(await streamsOf("34511")).toEqual([
+    ["iihf-world-juniors/2026-12-31/cze-can", "en", undefined],
+    ["iihf-world-juniors/2026-12-31/cze-can_540p", "en", 540],
+  ]);
+});
+
+test("finds the API in the web page", async () => {
+  const provider = new Stream2watchProvider({
+    urls: [SITE_URL],
+    fetcher: servePages({ [SITE_URL]: sitePage, [API_URL]: apiAnswer }),
+  });
+
+  expect(await provider.listEvents(WIDE_RANGE)).toHaveLength(8);
+});
+
+test.each([
+  ["Football", "Premier League", "football"],
+  ["Soccer", "MLS", "football"],
+  ["American Football", "NFL", "american-football"],
+  ["Australian Football", "AFL", "other"],
+  ["Motorsports", "NASCAR", "motorsport"],
+  ["Motor Sports", "Formula 1", "motorsport"],
+  ["Combat Sports", "UFC", "mma"],
+  ["Combat Sports", "Boxing", "boxing"],
+  ["Combat Sports", "Bare Knuckle", "other"],
+  ["Baseball", "MLB", "baseball"],
+  ["Wrestling", "WWE", "other"],
+  ["A new category", "Football", "other"],
+])("the sport of %s with the tag %s is %s", async (category, tag, sport) => {
+  expect((await listOne({ category_name: category, tag }))?.sport).toBe(sport);
+});
+
+test.each([
+  ["Football", "Leeds v. Everton", ["Leeds", "Everton"]],
+  ["Football", "Leeds v Everton", ["Leeds", "Everton"]],
+  ["Baseball", "Cubs @ Mets", ["Cubs", "Mets"]],
+  ["Combat Sports", "UFC 325: Silva vs. Jones", ["Silva", "Jones"]],
+  ["Tennis", "Finals at Turin", undefined],
+  ["Darts", "Day 18 - Afternoon Session", undefined],
+])("the teams of the %s event %j are %j", async (category, name, teams) => {
+  expect((await listOne({ category_name: category, name }))?.teams).toEqual(
+    teams,
+  );
+});
+
+test("skips an invalid item and keeps the others", async () => {
+  const provider = createProvider(
+    answerWith(buildItem({ name: "" }), null, buildItem({ id: 2 })),
+  );
+
+  const events = await provider.listEvents(WIDE_RANGE);
+
+  expect(events.map(({ id }) => id)).toEqual(["stream2watch:2"]);
+});
+
+test.each([
+  ["a failure of the API", JSON.stringify({ success: false, streams: [] })],
+  ["an answer without categories", JSON.stringify({ success: true })],
+  ["no events at all", JSON.stringify({ success: true, streams: [] })],
+  ["only invalid items", answerWith({ id: 1 }, { id: 2 })],
+  ["a page without the API", "<html><body>blocked</body></html>"],
+])("rejects with %s", async (_problem, answer) => {
+  await expect(createProvider(answer).listEvents(WIDE_RANGE)).rejects.toThrow(
+    SourceUnavailableError,
+  );
 });

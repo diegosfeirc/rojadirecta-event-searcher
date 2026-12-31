@@ -71,9 +71,7 @@ test("splits team titles across supported separators", () => {
     "Denver Nuggets",
     "Minnesota Timberwolves",
   ]);
-  expect(splitTeams("USC Trojans at Ole Miss Rebels")).toEqual([
-    "USC Trojans",
-    "Ole Miss Rebels",
-  ]);
+  expect(splitTeams("USC at Ole Miss")).toBeUndefined();
+  expect(splitTeams("USC at Ole Miss", / at /)).toEqual(["USC", "Ole Miss"]);
   expect(splitTeams("F1 GP Qatar Practice 2")).toBeUndefined();
 });

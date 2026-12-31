@@ -1,105 +1,48 @@
-import type {
-  RequestOptions,
-  SourceProvider,
-  TimeRange,
-} from "../../domain/SourceProvider.ts";
-import type { SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
 import { SourceUnavailableError } from "../../errors.ts";
+import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
-  fetchPage,
-  readFirstWorkingUrl,
-  type PageFetcher,
-} from "../../scraping/fetchWithFallback.ts";
-import {
-  filterEventsInRange,
-  selectStreamsForEvent,
-} from "../../scraping/sourceEvents.ts";
+  ScheduleProvider,
+  type ReadContext,
+} from "../../scraping/ScheduleProvider.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import {
   findPpvApiUrl,
   parseStream2watch,
   STREAM2WATCH_SOURCE_ID,
-  type ParsedStream2watchPage,
 } from "./parseStream2watch.ts";
 
-export interface Stream2watchProviderOptions {
-  urls: readonly string[];
-  fetcher?: PageFetcher;
-  timeZone?: string;
-  referenceDate?: Date;
-}
-
-/** `SourceProvider` adapter for `stream2watch.sbs`. */
-export class Stream2watchProvider implements SourceProvider {
+/**
+ * `SourceProvider` adapter for `stream2watch.sbs`. Its page has no events: the
+ * browser asks the PPV API for them. A configured URL can be that API, which
+ * takes one request, or the page, which leads to the API if it moves.
+ */
+export class Stream2watchProvider extends ScheduleProvider {
   readonly id = STREAM2WATCH_SOURCE_ID;
-  private readonly urls: readonly string[];
-  private readonly fetcher: PageFetcher;
-  private readonly timeZone: string | undefined;
-  private readonly referenceDate: Date | undefined;
+  protected readonly name = "Stream2Watch";
 
-  constructor({
-    urls,
-    fetcher = fetchPage,
-    timeZone,
-    referenceDate,
-  }: Stream2watchProviderOptions) {
-    this.urls = [...urls];
-    this.fetcher = fetcher;
-    this.timeZone = timeZone;
-    this.referenceDate = referenceDate;
-  }
+  protected async readSchedule(
+    response: PageResponse,
+    { fetchNext }: ReadContext,
+  ): Promise<ParsedSchedule> {
+    const direct = parseStream2watch(response);
+    if (direct) return direct;
 
-  async listEvents(
-    range: TimeRange,
-    options: RequestOptions = {},
-  ): Promise<SportsEvent[]> {
-    const { events } = await this.loadSchedule(options.signal);
-    return filterEventsInRange(events, range);
-  }
-
-  async getStreams(
-    event: SportsEvent,
-    options: RequestOptions = {},
-  ): Promise<Stream[]> {
-    if (!event.sources.some((ref) => ref.sourceId === this.id)) return [];
-    const { streamsByEventId } = await this.loadSchedule(options.signal);
-    return selectStreamsForEvent(event, this.id, streamsByEventId);
-  }
-
-  private loadSchedule(signal?: AbortSignal): Promise<ParsedStream2watchPage> {
-    return readFirstWorkingUrl(
-      "Stream2Watch",
-      this.urls,
-      async (response, abortSignal) => {
-        const direct = parseStream2watch(response, {
-          timeZone: this.timeZone,
-          referenceDate: this.referenceDate,
-        });
-        if (direct) return direct;
-
-        const apiUrl = findPpvApiUrl(response);
-        if (!apiUrl) {
-          throw new SourceUnavailableError(
-            response.url,
-            "the page has neither match cards nor a PPV API URL",
-            { sourceName: "Stream2Watch" },
-          );
-        }
-        const apiResp = await this.fetcher(apiUrl, { signal: abortSignal });
-        const parsed = parseStream2watch(apiResp, {
-          timeZone: this.timeZone,
-          referenceDate: this.referenceDate,
-        });
-        if (!parsed) {
-          throw new SourceUnavailableError(
-            apiResp.url,
-            "the PPV API returned no streams payload",
-            { sourceName: "Stream2Watch" },
-          );
-        }
-        return parsed;
-      },
-      { fetcher: this.fetcher, signal },
-    );
+    const apiUrl = findPpvApiUrl(response);
+    if (!apiUrl) {
+      throw new SourceUnavailableError(
+        response.url,
+        "the page has no PPV API URL",
+        { sourceName: this.name },
+      );
+    }
+    const parsed = parseStream2watch(await fetchNext(apiUrl));
+    if (!parsed) {
+      throw new SourceUnavailableError(
+        apiUrl,
+        "the PPV API did not answer with JSON",
+        { sourceName: this.name },
+      );
+    }
+    return parsed;
   }
 }
