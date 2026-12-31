@@ -1,6 +1,6 @@
 import { getEventListeners } from "node:events";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { withDeadline } from "../../src/aggregator/withDeadline.ts";
+import { withDeadline } from "../src/withDeadline.ts";
 
 const TIMED_OUT = new Error("timed out");
 const LIMIT = { timeoutMs: 1_000, timeoutError: () => TIMED_OUT };

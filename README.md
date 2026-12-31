@@ -87,6 +87,7 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
   - `src/time/`: turns the local time of a site into an instant, and an instant into the day and time of Chile.
   - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder of core, and a test checks that the root entry never loads Playwright.
   - `src/errors.ts`: the typed errors.
+  - `src/withDeadline.ts`: runs a piece of work with a time limit.
   - `test/`: the tests, with the fake site, the page builders and the `FakeProvider` they share in `test/support/`.
 - `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
 - `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`, and the e2e tests in `test/e2e/`.

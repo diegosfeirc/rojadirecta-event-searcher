@@ -23,8 +23,8 @@ the other workspaces follows them too.
   `index.ts`), `config.ts`, `watchEvent`, `searchAndFindVideo`, then `sources/`,
   `aggregator/`, `search/`, `ranking/`, `streams/` and `playback/` (which never
   import each other), `chromium/`, `names/`, `dictionary/` (only data), and last
-  `domain/` (the events, streams and the `SourceProvider` contract), `time/` and
-  `errors.ts`, which import no other layer. This way a site, the search or the
+  `domain/` (the events, streams and the `SourceProvider` contract), `time/`,
+  `errors.ts` and `withDeadline.ts`, which import no other layer. This way a site, the search or the
   playback can change without touching the others. ESLint enforces it: see
   `coreLayers` in `eslint.config.mjs`, where a new file or folder of `src/`
   must be listed before it can import anything.

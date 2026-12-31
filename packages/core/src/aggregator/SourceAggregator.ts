@@ -11,7 +11,7 @@ import { ScraperError, SourceTimeoutError } from "../errors.ts";
 import { normalizeLeague } from "../names/normalizeLeague.ts";
 import { isSameEvent, type SameEventRule } from "./isSameEvent.ts";
 import { mergeEvents } from "./mergeEvents.ts";
-import { withDeadline } from "./withDeadline.ts";
+import { withDeadline } from "../withDeadline.ts";
 
 export const DEFAULT_CONCURRENCY = 4;
 export const DEFAULT_TIMEOUT_MS = 30_000;

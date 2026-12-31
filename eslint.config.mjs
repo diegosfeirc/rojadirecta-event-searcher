@@ -26,7 +26,12 @@ const coreLayers = [
   [{ dir: "chromium" }],
   [{ dir: "names" }],
   [{ dir: "dictionary" }],
-  [{ dir: "domain" }, { dir: "time" }, { file: "errors.ts" }],
+  [
+    { dir: "domain" },
+    { dir: "time" },
+    { file: "errors.ts" },
+    { file: "withDeadline.ts" },
+  ],
 ];
 
 /** Regex source of the start of an import of our own code, by path or by package name. */
