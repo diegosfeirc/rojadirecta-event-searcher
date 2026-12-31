@@ -26,6 +26,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "cheerio": "^1.2.0",
     "p-limit": "^7.3.3",
     "playwright": "catalog:",
     "zod": "^4.6.7"

@@ -23,6 +23,7 @@ const coreLayers = [
     { dir: "streams" },
     { dir: "playback" },
   ],
+  [{ dir: "scraping" }],
   [{ dir: "chromium" }],
   [{ dir: "names" }],
   [{ dir: "dictionary" }],
