@@ -4,6 +4,7 @@ import { readJson } from "../../scraping/readJson.ts";
 import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
   readSourceTime,
+  splitLeague,
   type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
@@ -64,14 +65,13 @@ export const parseTarjetarojatv = (
       watch_time,
       embeds,
     } = match.attributes;
-    const [, league, name = diary_description] =
-      /^([^:]+):(.*)$/.exec(diary_description) ?? [];
+    const { league, title } = splitLeague(diary_description);
     const teams: [string, string] | undefined =
       home_team && away_team ? [home_team, away_team] : undefined;
 
     builder.add({
       externalId: match_id ?? match.id,
-      title: teams?.join(" - ") ?? name,
+      title: teams?.join(" - ") ?? title,
       teams,
       // Football is the main sport of the site, and the only one it does not name.
       sport: mapSport([league], "football"),

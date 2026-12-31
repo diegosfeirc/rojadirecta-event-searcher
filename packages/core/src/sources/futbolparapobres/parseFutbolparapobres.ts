@@ -1,25 +1,21 @@
 import { load } from "cheerio";
-import { createEventId, type SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
+import { AgendaDay } from "../../scraping/AgendaDay.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
+import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
-  buildExternalId,
-  deduplicateSchedule,
   inferYear,
-  resolveHttpUrl,
-  spanishMonth,
+  splitLeague,
   splitTeams,
+  toIsoDay,
+  spanishMonth,
   type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
-import { parseSourceTime } from "../../time/parseSourceTime.ts";
 
 export const FUTBOLPARAPOBRES_SOURCE_ID = "futbolparapobres";
 /** Verified on 2026-12-31 against NBA/NHL games (`Bucks vs Hawks 17:00` = `20:00Z`). */
-export const FUTBOLPARAPOBRES_TIME_ZONE = "America/Santiago";
-
-export type ParsedFutbolparapobresPage = ParsedSchedule;
+const FUTBOLPARAPOBRES_TIME_ZONE = "America/Santiago";
 
 /**
  * Parses the raw HTML of `futbolparapobres.com` (`ul.menu`) without executing
@@ -27,86 +23,61 @@ export type ParsedFutbolparapobresPage = ParsedSchedule;
  */
 export const parseFutbolparapobres = (
   response: PageResponse,
-  {
-    timeZone = FUTBOLPARAPOBRES_TIME_ZONE,
-    referenceDate = new Date(),
-  }: { timeZone?: string; referenceDate?: Date } = {},
-): ParsedFutbolparapobresPage => {
+  now: Date,
+): ParsedSchedule => {
   const $ = load(decodeHtml(response.body));
-  const menu = $("ul.menu").first();
-  if (menu.length === 0) {
-    return { events: [], streamsByEventId: new Map() };
-  }
-
-  let currentDate: string | undefined;
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
-  const pad = (n: number) => String(n).padStart(2, "0");
-
-  menu.children().each((_, el) => {
-    const node = $(el);
-    const headerMatch =
-      /(\d{1,2})\s+de\s+([A-Za-záéíóúÁÉÍÓÚ]+)\s*-\s*Agenda/i.exec(node.text());
-    if (headerMatch?.[1] && headerMatch[2]) {
-      const day = Number(headerMatch[1]);
-      const month = spanishMonth(headerMatch[2]);
-      if (month) {
-        const year = inferYear(month, day, referenceDate);
-        currentDate = `${String(year)}-${pad(month)}-${pad(day)}`;
-      }
-      return;
-    }
-
-    if (el.tagName !== "li" || !currentDate) return;
-    const link = node.find("a").first();
-    const hora = link.find("span.hora").first().text().trim();
-    if (!/^\d{1,2}:\d{2}$/.test(hora)) return;
-
-    const cloned = link.clone();
-    cloned.find("span.hora").remove();
-    const rawText = cloned.text().replace(/\s+/g, " ").trim();
-    const leagueMatch = /^([^:]+):\s*(.+)$/.exec(rawText);
-    const league = leagueMatch?.[1]?.trim();
-    const title = (leagueMatch?.[2] ?? rawText).trim();
-    if (!title) return;
-
-    let startsAt: Date;
-    try {
-      startsAt = parseSourceTime(
-        `${currentDate}T${hora.padStart(5, "0")}`,
-        timeZone,
-      );
-    } catch {
-      return;
-    }
-
-    const teams = splitTeams(title);
-    const externalId = buildExternalId(title, startsAt);
-    const id = createEventId({
-      sourceId: FUTBOLPARAPOBRES_SOURCE_ID,
-      externalId,
-    });
-
-    rawEvents.push({
-      id,
-      sport: mapSport([node.attr("class"), league]),
-      title,
-      ...(teams ? { teams } : {}),
-      ...(league ? { league } : {}),
-      startsAt,
-      sources: [{ sourceId: FUTBOLPARAPOBRES_SOURCE_ID, externalId }],
-    });
-
-    const onclick = link.attr("onclick") ?? "";
-    const targetMatch = /location\.href\s*=\s*['"]([^'"]+)['"]/.exec(onclick);
-    const rawTarget = targetMatch?.[1] ?? link.attr("href");
-    const url = resolveHttpUrl(rawTarget, response.url);
-    if (url) {
-      streamsByEventId.set(id, [
-        { url, sourceId: FUTBOLPARAPOBRES_SOURCE_ID, type: "iframe" },
-      ]);
-    }
+  const builder = new ScheduleBuilder({
+    sourceId: FUTBOLPARAPOBRES_SOURCE_ID,
+    baseUrl: response.url,
+    timeZone: FUTBOLPARAPOBRES_TIME_ZONE,
   });
+  let agendaDay: AgendaDay | undefined;
 
-  return deduplicateSchedule(rawEvents, streamsByEventId);
+  $("ul.menu")
+    .first()
+    .children()
+    .each((_, el) => {
+      const node = $(el);
+      if (el.tagName !== "li") {
+        // A header that cannot be read leaves no day, so that its rows never
+        // get the day of the block before.
+        if (/agenda/i.test(node.text())) {
+          agendaDay = readHeader(node.text(), now);
+        }
+        return;
+      }
+
+      const link = node.find("a").first();
+      const clock = link.find("span.hora").first().text().trim();
+      const label = link.clone();
+      label.find("span.hora").remove();
+      const { league, title } = splitLeague(label.text());
+      const onclick = link.attr("onclick") ?? "";
+      const target = /location\.href\s*=\s*['"]([^'"]+)['"]/.exec(onclick)?.[1];
+
+      builder.add({
+        title,
+        teams: splitTeams(title),
+        // Football is the main sport of the site, and the only one it does not name.
+        sport: mapSport([node.attr("class"), league], "football"),
+        league,
+        startsAt: agendaDay?.startOf(clock),
+        links: [{ url: target ?? link.attr("href") }],
+      });
+    });
+
+  return builder.build();
+};
+
+/** Reads headers like `31 de Diciembre - Agenda Deportiva`. */
+const readHeader = (text: string, now: Date): AgendaDay | undefined => {
+  const [, day, monthName = ""] =
+    /(\d{1,2})\s+de\s+(\p{L}+)\s*-\s*Agenda/iu.exec(text) ?? [];
+  const month = spanishMonth(monthName);
+  if (!day || !month) return undefined;
+  const year = inferYear(month, Number(day), now);
+  return new AgendaDay(
+    toIsoDay(year, month, Number(day)),
+    FUTBOLPARAPOBRES_TIME_ZONE,
+  );
 };

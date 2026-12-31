@@ -1,27 +1,8 @@
 import type { TimeRange } from "../domain/SourceProvider.ts";
 import type { SportsEvent } from "../domain/SportsEvent.ts";
 import type { Stream } from "../domain/Stream.ts";
-import { isCertainlySameTeam, isSimilarTeam } from "../names/compareTeams.ts";
-import { eventMarks } from "../names/eventMarks.ts";
-import { findLeague } from "../names/normalizeLeague.ts";
-import { teamDirectory, type TeamName } from "../names/TeamDirectory.ts";
 import { foldText } from "../names/words.ts";
 import { parseSourceTime } from "../time/parseSourceTime.ts";
-
-const MAX_START_DIFFERENCE_MS = 30 * 60_000;
-const TEAM_SIMILARITY_THRESHOLD = 0.8;
-
-/**
- * Builds a stable, trimmed `externalId` from the event title and start instant
- * (never from its position on the page).
- */
-export const buildExternalId = (title: string, startsAt: Date): string => {
-  const slug = foldText(title)
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "");
-  const minute = startsAt.toISOString().slice(0, 16) + "Z";
-  return `${slug || "event"}-${minute}`;
-};
 
 /** Keeps only events starting in `[range.from, range.to)`. */
 export const filterEventsInRange = (
@@ -51,6 +32,15 @@ export const splitTeams = (
   return home && away ? [home, away] : undefined;
 };
 
+/** Splits labels like `"NBA: Spurs vs Hornets"`. Without a league, the whole label is the title. */
+export const splitLeague = (
+  label: string,
+): { league?: string; title: string } => {
+  const text = label.replace(/\s+/g, " ").trim();
+  const [, league, title] = /^([^:]+):\s*(.+)$/.exec(text) ?? [];
+  return league && title ? { league, title } : { title: text };
+};
+
 /** The instant of a time that a site writes, or `undefined` when it is not one: the builder counts that row as unreadable. */
 export const readSourceTime = (
   local: string,
@@ -78,7 +68,7 @@ export const resolveHttpUrl = (
       ? resolved.toString()
       : undefined;
   } catch {
-    return undefined;
+    return undefined; // Not a URL: the event stays, without this link.
   }
 };
 
@@ -86,24 +76,6 @@ export interface ParsedSchedule {
   events: SportsEvent[];
   streamsByEventId: Map<string, Stream[]>;
 }
-
-/** Appends distinct streams (by URL) for `eventId`. */
-export const addUniqueStreams = (
-  streamsByEventId: Map<string, Stream[]>,
-  eventId: string,
-  incoming: readonly Stream[],
-): void => {
-  if (incoming.length === 0) return;
-  const existing = streamsByEventId.get(eventId) ?? [];
-  const seen = new Set(existing.map((stream) => stream.url));
-  for (const stream of incoming) {
-    if (!seen.has(stream.url)) {
-      seen.add(stream.url);
-      existing.push(stream);
-    }
-  }
-  streamsByEventId.set(eventId, existing);
-};
 
 /** Returns distinct streams belonging to `sourceId`'s references in `event`. */
 export const selectStreamsForEvent = (
@@ -127,92 +99,6 @@ export const selectStreamsForEvent = (
   return streams;
 };
 
-/**
- * Removes duplicate events listed by the same source (for example
- * `Zurich - Grasshopper` and `Zurich - Grasshoppers`), keeping the first one
- * and merging distinct streams from dropped duplicates into the kept event.
- * The aggregator intentionally never merges inside a single source.
- */
-export const deduplicateSourceEvents = (
-  events: readonly SportsEvent[],
-): SportsEvent[] => {
-  const kept: SportsEvent[] = [];
-  for (const event of events) {
-    if (!kept.some((existing) => isDuplicateInSource(existing, event))) {
-      kept.push(event);
-    }
-  }
-  return kept;
-};
-
-/** Deduplicates a parsed schedule while preserving streams from merged duplicates. */
-export const deduplicateSchedule = (
-  events: readonly SportsEvent[],
-  rawStreams: ReadonlyMap<string, readonly Stream[]>,
-): ParsedSchedule => {
-  const kept: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
-  for (const event of events) {
-    const existing = kept.find((candidate) =>
-      isDuplicateInSource(candidate, event),
-    );
-    const targetId = existing ? existing.id : event.id;
-    if (!existing) kept.push(event);
-    addUniqueStreams(
-      streamsByEventId,
-      targetId,
-      rawStreams.get(event.id) ?? [],
-    );
-  }
-  return { events: kept, streamsByEventId };
-};
-
-const isDuplicateInSource = (a: SportsEvent, b: SportsEvent): boolean => {
-  if (a.id === b.id) return true;
-  if (a.sport !== b.sport) return false;
-  if (
-    Math.abs(a.startsAt.getTime() - b.startsAt.getTime()) >
-    MAX_START_DIFFERENCE_MS
-  ) {
-    return false;
-  }
-  if (marksKey(a) !== marksKey(b)) return false;
-  const leagueA = findLeague(a, a.sport);
-  const leagueB = findLeague(b, b.sport);
-  if (leagueA && leagueB && leagueA !== leagueB) return false;
-  if (!a.teams || !b.teams) {
-    return (
-      lettersOf(a.title) !== "" && lettersOf(a.title) === lettersOf(b.title)
-    );
-  }
-  const first: readonly [TeamName, TeamName] = [
-    teamDirectory.find(a.teams[0], a.sport),
-    teamDirectory.find(a.teams[1], a.sport),
-  ];
-  const second: readonly [TeamName, TeamName] = [
-    teamDirectory.find(b.teams[0], b.sport),
-    teamDirectory.find(b.teams[1], b.sport),
-  ];
-  return isSamePair(first, second) || isSamePair(first, [second[1], second[0]]);
-};
-
-const isSamePair = (
-  [a1, a2]: readonly [TeamName, TeamName],
-  [b1, b2]: readonly [TeamName, TeamName],
-): boolean =>
-  isCertainlySameTeam(a1, b1)
-    ? isSimilarTeam(a2, b2, TEAM_SIMILARITY_THRESHOLD)
-    : isCertainlySameTeam(a2, b2) &&
-      isSimilarTeam(a1, b1, TEAM_SIMILARITY_THRESHOLD);
-
-const marksKey = (event: SportsEvent): string => {
-  const { women, ages } = eventMarks(event);
-  return [women ? "women" : "men", ...ages].join(" ");
-};
-
-const lettersOf = (text: string): string =>
-  foldText(text).replace(/[^\p{L}\p{N}]/gu, "");
-
 /** Parses a Spanish month name (e.g. `"Diciembre"`) to its 1-based month number. */
 export const spanishMonth = (name: string): number | undefined => {
   const months: Readonly<Record<string, number>> = {
@@ -232,6 +118,14 @@ export const spanishMonth = (name: string): number | undefined => {
   };
   return months[foldText(name)];
 };
+
+/** The day as `2026-12-31`. Whoever reads it finds out whether it exists. */
+export const toIsoDay = (year: number, month: number, day: number): string =>
+  [
+    String(year),
+    String(month).padStart(2, "0"),
+    String(day).padStart(2, "0"),
+  ].join("-");
 
 /**
  * Infers the calendar year for a day/month header without a year (like

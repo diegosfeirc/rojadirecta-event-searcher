@@ -1,107 +1,44 @@
-import type {
-  RequestOptions,
-  SourceProvider,
-  TimeRange,
-} from "../../domain/SourceProvider.ts";
-import type { SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
 import { SourceUnavailableError } from "../../errors.ts";
+import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
-  fetchPage,
-  readFirstWorkingUrl,
-  type PageFetcher,
-} from "../../scraping/fetchWithFallback.ts";
-import {
-  filterEventsInRange,
-  selectStreamsForEvent,
-} from "../../scraping/sourceEvents.ts";
+  ScheduleProvider,
+  type ReadContext,
+} from "../../scraping/ScheduleProvider.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import {
   findAgendaIframeUrl,
   parseRusticotvAgenda,
   RUSTICOTV_SOURCE_ID,
-  type ParsedRusticotvPage,
 } from "./parseRusticotv.ts";
 
-export interface RusticotvProviderOptions {
-  urls: readonly string[];
-  fetcher?: PageFetcher;
-  timeZone?: string;
-  referenceDate?: Date;
-}
-
 /** `SourceProvider` adapter for `rusticotv.st` (`agenda.php` inside an iframe). */
-export class RusticotvProvider implements SourceProvider {
+export class RusticotvProvider extends ScheduleProvider {
   readonly id = RUSTICOTV_SOURCE_ID;
-  private readonly urls: readonly string[];
-  private readonly fetcher: PageFetcher;
-  private readonly timeZone: string | undefined;
-  private readonly referenceDate: Date | undefined;
+  protected readonly name = "RusticoTV";
 
-  constructor({
-    urls,
-    fetcher = fetchPage,
-    timeZone,
-    referenceDate,
-  }: RusticotvProviderOptions) {
-    this.urls = [...urls];
-    this.fetcher = fetcher;
-    this.timeZone = timeZone;
-    this.referenceDate = referenceDate;
-  }
+  protected async readSchedule(
+    response: PageResponse,
+    { now, fetchNext }: ReadContext,
+  ): Promise<ParsedSchedule> {
+    const direct = parseRusticotvAgenda(response, now);
+    if (direct) return direct;
 
-  async listEvents(
-    range: TimeRange,
-    options: RequestOptions = {},
-  ): Promise<SportsEvent[]> {
-    const { events } = await this.loadSchedule(options.signal);
-    return filterEventsInRange(events, range);
-  }
-
-  async getStreams(
-    event: SportsEvent,
-    options: RequestOptions = {},
-  ): Promise<Stream[]> {
-    if (!event.sources.some((ref) => ref.sourceId === this.id)) return [];
-    const { streamsByEventId } = await this.loadSchedule(options.signal);
-    return selectStreamsForEvent(event, this.id, streamsByEventId);
-  }
-
-  private loadSchedule(signal?: AbortSignal): Promise<ParsedRusticotvPage> {
-    return readFirstWorkingUrl(
-      "RusticoTV",
-      this.urls,
-      async (response, abortSignal) => {
-        const direct = parseRusticotvAgenda(response, {
-          timeZone: this.timeZone,
-          referenceDate: this.referenceDate,
-        });
-        if (direct) return direct;
-
-        const iframeUrl = findAgendaIframeUrl(response);
-        if (!iframeUrl) {
-          throw new SourceUnavailableError(
-            response.url,
-            "the page has neither an agenda menu nor an agenda iframe",
-            { sourceName: "RusticoTV" },
-          );
-        }
-        const agendaResp = await this.fetcher(iframeUrl, {
-          signal: abortSignal,
-        });
-        const parsed = parseRusticotvAgenda(agendaResp, {
-          timeZone: this.timeZone,
-          referenceDate: this.referenceDate,
-        });
-        if (!parsed) {
-          throw new SourceUnavailableError(
-            agendaResp.url,
-            "the agenda frame contains no menu",
-            { sourceName: "RusticoTV" },
-          );
-        }
-        return parsed;
-      },
-      { fetcher: this.fetcher, signal },
-    );
+    const iframeUrl = findAgendaIframeUrl(response);
+    if (!iframeUrl) {
+      throw new SourceUnavailableError(
+        response.url,
+        "the page has neither an agenda menu nor an agenda iframe",
+        { sourceName: this.name },
+      );
+    }
+    const parsed = parseRusticotvAgenda(await fetchNext(iframeUrl), now);
+    if (!parsed) {
+      throw new SourceUnavailableError(
+        iframeUrl,
+        "the agenda frame contains no menu",
+        { sourceName: this.name },
+      );
+    }
+    return parsed;
   }
 }

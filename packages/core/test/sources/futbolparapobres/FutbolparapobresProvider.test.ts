@@ -1,50 +1,102 @@
-import { readFileSync } from "node:fs";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { sportsEventSchema } from "../../../src/domain/SportsEvent.ts";
-import { streamSchema } from "../../../src/domain/Stream.ts";
-import type { PageFetcher } from "../../../src/scraping/fetchWithFallback.ts";
+import { SourceUnavailableError } from "../../../src/errors.ts";
 import { FutbolparapobresProvider } from "../../../src/sources/futbolparapobres/FutbolparapobresProvider.ts";
-
-const fixture = new Uint8Array(
-  readFileSync(new URL("./fixtures/agenda.html", import.meta.url)),
-);
+import {
+  findByTitle,
+  readFixture,
+  servePages,
+  WIDE_RANGE,
+} from "../../support/fixturePages.ts";
 
 const BASE_URL =
   "https://www.futbolparapobres.com/2026/10/agenda-deportiva_01115862884.html";
-const WIDE_RANGE = {
-  from: new Date("2026-12-31T00:00:00Z"),
-  to: new Date("2027-01-02T00:00:00Z"),
-};
 
-test("parses raw agenda HTML across year rollover without executing JS redirects", async () => {
-  const fetcher = vi.fn<PageFetcher>((url) =>
-    Promise.resolve({ url, body: fixture, contentType: "text/html" }),
-  );
-  const provider = new FutbolparapobresProvider({
+/** The real agenda on 2026-12-31, only with fewer rows. */
+const fixture = readFixture(import.meta.url, "agenda.html");
+
+const createProvider = (page: string | Uint8Array) =>
+  new FutbolparapobresProvider({
     urls: [BASE_URL],
-    fetcher,
-    referenceDate: new Date("2026-12-31T22:00:00Z"),
+    fetcher: servePages({ [BASE_URL]: page }),
+    now: () => new Date("2026-12-31T23:27:44Z"),
   });
 
-  const events = await provider.listEvents(WIDE_RANGE);
-  expect(events).toHaveLength(6);
+const row = (label: string, clock: string) =>
+  `<li class="X"><a href="#">${label}<span class="hora">${clock}</span></a></li>`;
+
+test("parses the agenda across midnight and New Year", async () => {
+  const events = await createProvider(fixture).listEvents(WIDE_RANGE);
+
+  // The starts are the ones of ESPN for the NBA, the NHL and the NFL.
+  expect(
+    events.map(({ sport, league, startsAt, title }) =>
+      [startsAt.toISOString().slice(0, 16), sport, league, title].join(" | "),
+    ),
+  ).toEqual([
+    "2026-12-29T18:00 | football | Championship | Wrexham vs Blackburn",
+    "2026-12-29T19:30 | football | Premier League | Hull vs Leeds",
+    "2026-12-29T20:45 | football | Liga Portugal | Benfica vs Sporting",
+    "2026-12-30T02:40 | ice-hockey | NHL | Flyers vs Kraken",
+    "2026-12-30T03:00 | ice-hockey | NHL | Maple Leafs vs Ducks",
+    "2026-12-30T03:30 | basketball | NBA | Rockets vs Lakers",
+    "2026-12-31T02:30 | ice-hockey | NHL | Kraken vs Canucks",
+    "2026-12-31T03:00 | ice-hockey | NHL | Maple Leafs vs Kings",
+    "2026-12-31T18:00 | basketball | NBA | Spurs vs Hornets",
+    "2027-01-01T01:15 | american-football | NFL | Ravens vs Bengals",
+    "2027-01-01T12:30 | football | Championship | Millwall vs Wolves",
+    "2027-01-01T14:00 | football | Saudi Pro League | Neom vs Al-Ahli",
+    "2027-01-01T19:00 | ice-hockey | NHL | Panthers vs Predators",
+    "2027-01-02T02:30 | basketball | NBA | Celtics vs Jazz",
+  ]);
   for (const event of events) {
-    expect(sportsEventSchema.safeParse(event).success).toBe(true);
-    expect(event.sources[0].sourceId).toBe("futbolparapobres");
+    expect(sportsEventSchema.safeParse(event).error).toBeUndefined();
+    expect(event.teams).toHaveLength(2);
   }
+});
 
-  const spurs = events.find((e) => e.title === "Spurs vs Hornets");
-  expect(spurs?.sport).toBe("basketball");
-  expect(spurs?.league).toBe("NBA");
-  expect(spurs?.startsAt.toISOString()).toBe("2026-12-31T18:00:00.000Z");
+test("takes the link from the script of the row, without running it", async () => {
+  const provider = createProvider(fixture);
+  const events = await provider.listEvents(WIDE_RANGE);
+  const streamsOf = (title: string) =>
+    provider.getStreams(findByTitle(events, title));
 
-  const millwall = events.find((e) => e.title === "Millwall vs Wolves");
-  expect(millwall?.startsAt.toISOString()).toBe("2027-01-01T12:30:00.000Z");
+  expect(await streamsOf("Spurs vs Hornets")).toStrictEqual([
+    {
+      url: "https://fppdirectostv.blogspot.com/2026/12/spurs-vs-hornets.html",
+      sourceId: "futbolparapobres",
+      type: "iframe",
+    },
+  ]);
+  // The site publishes the link of these on the day of the match.
+  expect(await streamsOf("Millwall vs Wolves")).toEqual([]);
+  expect(await streamsOf("Panthers vs Predators")).toEqual([]);
+});
 
-  const streams = await provider.getStreams(spurs!);
-  expect(streams).toHaveLength(1);
-  expect(streamSchema.safeParse(streams[0]).success).toBe(true);
-  expect(streams[0]?.url).toBe(
-    "https://fppdirectostv.blogspot.com/2026/12/spurs-vs-hornets.html",
+test("never gives a row the day of the block before when its header changes", async () => {
+  const events = await createProvider(
+    `<ul class="menu">
+      <center>31 de Diciembre - Agenda Deportiva</center>${row("NBA: A vs B", "15:00")}
+      <center>Agenda Deportiva 01/01</center>${row("NBA: C vs D", "15:00")}
+    </ul>`,
+  ).listEvents(WIDE_RANGE);
+
+  expect(events.map(({ title }) => title)).toEqual(["A vs B"]);
+});
+
+test.each([
+  ["no agenda", "<html><body>blocked</body></html>"],
+  ["an agenda without rows", '<ul class="menu"></ul>'],
+  [
+    "rows without a header",
+    `<ul class="menu">${row("NBA: A vs B", "15:00")}</ul>`,
+  ],
+  [
+    "rows without a time",
+    `<ul class="menu"><center>31 de Diciembre - Agenda</center>${row("NBA: A vs B", "")}</ul>`,
+  ],
+])("rejects a page with %s", async (_problem, page) => {
+  await expect(createProvider(page).listEvents(WIDE_RANGE)).rejects.toThrow(
+    SourceUnavailableError,
   );
 });

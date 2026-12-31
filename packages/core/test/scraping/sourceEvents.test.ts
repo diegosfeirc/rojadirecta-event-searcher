@@ -1,50 +1,13 @@
 import { expect, test } from "vitest";
 import { normalizeLeague } from "../../src/names/normalizeLeague.ts";
 import {
-  buildExternalId,
-  deduplicateSourceEvents,
+  inferYear,
+  resolveHttpUrl,
+  spanishMonth,
+  splitLeague,
   splitTeams,
+  toIsoDay,
 } from "../../src/scraping/sourceEvents.ts";
-import { buildEvent } from "../support/domainFixtures.ts";
-import { rojadirectaEvents } from "../support/sourceNames.ts";
-
-test("builds a trimmed, stable externalId from name and start time", () => {
-  const startsAt = new Date("2026-12-12T14:00:00Z");
-
-  expect(buildExternalId("  Getafe - Atl. Madrid  ", startsAt)).toBe(
-    "getafe-atl-madrid-2026-12-12T14:00Z",
-  );
-});
-
-test("deduplicates Zurich - Grasshopper and Zurich - Grasshoppers from the real source names", () => {
-  const pair = rojadirectaEvents.filter(
-    (event) =>
-      event.title === "Zurich - Grasshopper" ||
-      event.title === "Zurich - Grasshoppers",
-  );
-  expect(pair).toHaveLength(2);
-
-  const deduped = deduplicateSourceEvents(pair);
-  expect(deduped).toHaveLength(1);
-  expect(deduped[0]?.title).toBe("Zurich - Grasshopper");
-});
-
-test("keeps distinct matches in the same league and time", () => {
-  const a = buildEvent({
-    id: "rojadirecta:a",
-    title: "Bears - Saints",
-    teams: ["Bears", "Saints"],
-    sport: "american-football",
-  });
-  const b = buildEvent({
-    id: "rojadirecta:b",
-    title: "Bills - Dolphins",
-    teams: ["Bills", "Dolphins"],
-    sport: "american-football",
-  });
-
-  expect(deduplicateSourceEvents([a, b])).toHaveLength(2);
-});
 
 test("keeps raw league text compatible with normalizeLeague without leagueCountry", () => {
   expect(
@@ -74,4 +37,38 @@ test("splits team titles across supported separators", () => {
   expect(splitTeams("USC at Ole Miss")).toBeUndefined();
   expect(splitTeams("USC at Ole Miss", / at /)).toEqual(["USC", "Ole Miss"]);
   expect(splitTeams("F1 GP Qatar Practice 2")).toBeUndefined();
+});
+
+test.each([
+  ["NBA:  Spurs vs\n Hornets ", { league: "NBA", title: "Spurs vs Hornets" }],
+  ["Spurs vs Hornets", { title: "Spurs vs Hornets" }],
+  ["NBA:", { title: "NBA:" }],
+])("splits the league of %j", (label, expected) => {
+  expect(splitLeague(label)).toStrictEqual(expected);
+});
+
+test.each([
+  ["/live", "https://site.test/live"],
+  ["https://other.test/a", "https://other.test/a"],
+  ["#", undefined],
+  ["", undefined],
+  [undefined, undefined],
+  ["javascript:void(0)", undefined],
+  ["https://", undefined],
+])("resolves the link %j to %j", (href, expected) => {
+  expect(resolveHttpUrl(href, "https://site.test/agenda")).toBe(expected);
+});
+
+test("infers the year of a day that is close to New Year", () => {
+  const newYearsEve = new Date("2026-12-31T22:00:00Z");
+  const newYearsDay = new Date("2027-01-01T12:00:00Z");
+
+  expect(inferYear(1, 1, newYearsEve)).toBe(2027);
+  expect(inferYear(12, 31, newYearsDay)).toBe(2026);
+});
+
+test("reads a Spanish day", () => {
+  expect(spanishMonth("Enero")).toBe(1);
+  expect(spanishMonth("Brumario")).toBeUndefined();
+  expect(toIsoDay(2027, 1, 9)).toBe("2027-01-09");
 });

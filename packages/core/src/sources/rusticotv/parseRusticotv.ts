@@ -1,24 +1,21 @@
 import { load } from "cheerio";
-import { createEventId, type SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
+import { AgendaDay } from "../../scraping/AgendaDay.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
+import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
-  buildExternalId,
-  deduplicateSchedule,
-  inferYear,
   resolveHttpUrl,
   spanishMonth,
+  splitLeague,
   splitTeams,
+  toIsoDay,
   type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
-import { parseSourceTime } from "../../time/parseSourceTime.ts";
+import { localDay } from "../../time/localDay.ts";
 
 export const RUSTICOTV_SOURCE_ID = "rusticotv";
-export const RUSTICOTV_TIME_ZONE = "America/Argentina/Buenos_Aires";
-
-export type ParsedRusticotvPage = ParsedSchedule;
+const RUSTICOTV_TIME_ZONE = "America/Argentina/Buenos_Aires";
 
 /** Extracts the `agenda.php` iframe URL from the `rusticotv.st` wrapper page. */
 export const findAgendaIframeUrl = (
@@ -36,86 +33,51 @@ export const findAgendaIframeUrl = (
  */
 export const parseRusticotvAgenda = (
   response: PageResponse,
-  {
-    timeZone = RUSTICOTV_TIME_ZONE,
-    referenceDate = new Date(),
-  }: { timeZone?: string; referenceDate?: Date } = {},
-): ParsedRusticotvPage | undefined => {
+  now: Date,
+): ParsedSchedule | undefined => {
   const $ = load(decodeHtml(response.body));
   const menu = $("ul.menu").first();
   if (menu.length === 0) return undefined;
 
-  const headerText = menu.text();
-  const dateMatch =
-    /(\d{1,2})\s+de\s+([A-Za-záéíóúÁÉÍÓÚ]+)\s+de\s+(\d{4})/i.exec(headerText);
-  const month = dateMatch?.[2] ? spanishMonth(dateMatch[2]) : undefined;
-  const day = dateMatch?.[1]
-    ? Number(dateMatch[1])
-    : referenceDate.getUTCDate();
-  const year = dateMatch?.[3]
-    ? Number(dateMatch[3])
-    : month
-      ? inferYear(month, day, referenceDate)
-      : referenceDate.getUTCFullYear();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const datePrefix = `${String(year)}-${pad(month ?? referenceDate.getUTCMonth() + 1)}-${pad(day)}`;
-
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
+  const agendaDay = new AgendaDay(
+    readDay(menu.text()) ?? localDay(now, RUSTICOTV_TIME_ZONE),
+    RUSTICOTV_TIME_ZONE,
+  );
+  const builder = new ScheduleBuilder({
+    sourceId: RUSTICOTV_SOURCE_ID,
+    baseUrl: response.url,
+    timeZone: RUSTICOTV_TIME_ZONE,
+  });
 
   menu.children("li").each((_, el) => {
     const item = $(el);
-    const label = item.children("a").first().text().replace(/\s+/g, " ").trim();
-    if (!label) return;
-    const timeMatch = /(\d{1,2}:\d{2})/.exec(label);
-    if (!timeMatch?.[1]) return;
-    const withoutTime = label.replace(timeMatch[1], "").trim();
-    const leagueMatch = /^([^:]+):\s*(.+)$/.exec(withoutTime);
-    const league = leagueMatch?.[1]?.trim();
-    const title = (leagueMatch?.[2] ?? withoutTime).trim();
-    if (!title) return;
+    const label = item.children("a").first().text();
+    const clock = /\d{1,2}:\d{2}/.exec(label)?.[0] ?? "";
+    const { league, title } = splitLeague(label.replace(clock, ""));
 
-    let startsAt: Date;
-    try {
-      startsAt = parseSourceTime(
-        `${datePrefix}T${timeMatch[1].padStart(5, "0")}`,
-        timeZone,
-      );
-    } catch {
-      return;
-    }
-
-    const teams = splitTeams(title);
-    const externalId = buildExternalId(title, startsAt);
-    const id = createEventId({
-      sourceId: RUSTICOTV_SOURCE_ID,
-      externalId,
-    });
-
-    rawEvents.push({
-      id,
-      sport: mapSport([item.attr("class"), league]),
+    builder.add({
       title,
-      ...(teams ? { teams } : {}),
-      ...(league ? { league } : {}),
-      startsAt,
-      sources: [{ sourceId: RUSTICOTV_SOURCE_ID, externalId }],
+      teams: splitTeams(title),
+      // Football is the main sport of the site, and the only one it does not name.
+      sport: mapSport([item.attr("class"), league], "football"),
+      league,
+      startsAt: agendaDay.startOf(clock),
+      links: item
+        .find("ul a[href]")
+        .toArray()
+        .map((link) => ({ url: $(link).attr("href") })),
     });
-
-    const streams: Stream[] = [];
-    const seen = new Set<string>();
-    item.find("ul a[href]").each((__, link) => {
-      const url = resolveHttpUrl($(link).attr("href"), response.url);
-      if (!url || seen.has(url)) return;
-      seen.add(url);
-      streams.push({
-        url,
-        sourceId: RUSTICOTV_SOURCE_ID,
-        type: "iframe",
-      });
-    });
-    if (streams.length > 0) streamsByEventId.set(id, streams);
   });
 
-  return deduplicateSchedule(rawEvents, streamsByEventId);
+  // Seen on 2026-12-31: a day without events is a menu with only its date. If
+  // it has links but no rows, the rows changed.
+  return builder.build({ canBeEmpty: menu.find("a").length === 0 });
+};
+
+/** Reads headers like `Agenda - Miercoles 30 de Diciembre de 2026`. */
+const readDay = (text: string): string | undefined => {
+  const [, day, monthName = "", year] =
+    /(\d{1,2})\s+de\s+(\p{L}+)\s+de\s+(\d{4})/iu.exec(text) ?? [];
+  const month = spanishMonth(monthName);
+  return month ? toIsoDay(Number(year), month, Number(day)) : undefined;
 };
