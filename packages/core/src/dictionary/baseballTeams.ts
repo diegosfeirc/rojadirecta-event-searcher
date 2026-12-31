@@ -1,0 +1,36 @@
+import type { TeamAliases } from "./teams.ts";
+
+/** The MLB. A city alone is no alias: it can also be a college. */
+export const baseballTeams: TeamAliases = {
+  "Arizona Diamondbacks": ["Diamondbacks", "D-backs", "Arizona D-backs"],
+  // They left Oakland after 2024, and until Las Vegas they use no city.
+  Athletics: ["A's", "Oakland Athletics", "Oakland A's"],
+  "Atlanta Braves": ["Braves"],
+  "Baltimore Orioles": ["Orioles", "O's"],
+  "Boston Red Sox": ["Red Sox"],
+  "Chicago Cubs": ["Cubs"],
+  "Chicago White Sox": ["White Sox"],
+  "Cincinnati Reds": ["Reds"],
+  "Cleveland Guardians": ["Guardians"],
+  "Colorado Rockies": ["Rockies"],
+  "Detroit Tigers": ["Tigers"],
+  "Houston Astros": ["Astros"],
+  "Kansas City Royals": ["Royals", "KC Royals"],
+  "Los Angeles Angels": ["Angels", "LA Angels"],
+  "Los Angeles Dodgers": ["Dodgers", "LA Dodgers"],
+  "Miami Marlins": ["Marlins"],
+  "Milwaukee Brewers": ["Brewers"],
+  "Minnesota Twins": ["Twins"],
+  "New York Mets": ["Mets", "NY Mets"],
+  "New York Yankees": ["Yankees", "NY Yankees"],
+  "Philadelphia Phillies": ["Phillies"],
+  "Pittsburgh Pirates": ["Pirates"],
+  "San Diego Padres": ["Padres", "SD Padres"],
+  "San Francisco Giants": ["Giants", "SF Giants"],
+  "Seattle Mariners": ["Mariners"],
+  "St. Louis Cardinals": ["Cardinals"],
+  "Tampa Bay Rays": ["Rays", "TB Rays"],
+  "Texas Rangers": ["Rangers"],
+  "Toronto Blue Jays": ["Blue Jays"],
+  "Washington Nationals": ["Nationals", "Nats"],
+};

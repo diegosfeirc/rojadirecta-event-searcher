@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { mergeEvents } from "../../src/aggregator/mergeEvents.ts";
 import type { SportsEvent } from "../../src/domain/SportsEvent.ts";
 import { buildEvent } from "../support/domainFixtures.ts";
@@ -50,6 +50,149 @@ test("completes the missing fields with the first source that has them", () => {
   expect(mergeEvents([bare, withLeague, complete])).toMatchObject([
     { id: "site-a:1", league: "Cup", teams: ["Albany", "Syracuse"] },
   ]);
+});
+
+test("takes a missing league together with its country", () => {
+  const bare = listing("site-a", {
+    league: undefined,
+    leagueCountry: undefined,
+  });
+  const german = listing("site-b", {
+    league: "Bundesliga",
+    leagueCountry: "DE",
+  });
+  const austrian = listing("site-c", {
+    league: "Bundesliga",
+    leagueCountry: "AT",
+  });
+  const rule = () => true;
+
+  expect(mergeEvents([bare, german, austrian], rule)).toMatchObject([
+    { id: "site-a:1", league: "Bundesliga", leagueCountry: "DE" },
+  ]);
+});
+
+test("never gives a league the country of another source", () => {
+  const withoutCountry = listing("site-a", { league: "Cup" });
+  const withCountry = listing("site-b", { league: "Cup", leagueCountry: "CL" });
+
+  const [merged] = mergeEvents([withoutCountry, withCountry]);
+
+  expect(merged?.sources).toHaveLength(2);
+  expect(merged?.league).toBe("Cup");
+  expect(merged?.leagueCountry).toBeUndefined();
+});
+
+describe("the league of a group", () => {
+  const english = listing("site-b", {
+    teams: ["Everton", "Wolverhampton Wanderers"],
+    league: "English Premier League",
+  });
+  const chilean = listing("site-c", {
+    teams: ["Everton", "Santiago Wanderers"],
+    league: "Primera División",
+    leagueCountry: "CL",
+  });
+
+  // Nobody knows the second one, so it must not hide the league that joins later.
+  const everton = [undefined, "Weekend Cup"].map((league) =>
+    listing("site-a", { teams: ["Everton", "Wanderers"], league }),
+  );
+
+  test.for(
+    everton.flatMap((unclear) => [
+      [unclear, english, chilean],
+      [unclear, chilean, english],
+      [english, unclear, chilean],
+      [english, chilean, unclear],
+      [chilean, unclear, english],
+      [chilean, english, unclear],
+    ]),
+  )("never holds two known leagues: %#", (events) => {
+    const merged = mergeEvents(events);
+
+    expect(merged).toHaveLength(2);
+    for (const together of sourcesOf(merged)) {
+      expect(together).not.toEqual(
+        expect.arrayContaining(["site-b:1", "site-c:1"]),
+      );
+    }
+  });
+
+  test("is the first known one, even if a source changes its own", () => {
+    const changed = { ...english, league: "Chile Primera Division" };
+    const third = { ...english, sources: listing("site-d").sources };
+
+    expect(sourcesOf(mergeEvents([english, changed, third]))).toEqual([
+      ["site-b:1", "site-d:1"],
+    ]);
+  });
+
+  test("does not hide that the first listing is of women", () => {
+    // Only its league says so, and nobody knows that league.
+    const women = listing("site-a", { league: "Women's Weekend Cup" });
+    const alsoWomen = listing("site-b", {
+      teams: ["Albany Women", "Syracuse Women"],
+      league: "FA Cup",
+    });
+    const men = listing("site-c", { league: "FA Cup" });
+
+    expect(sourcesOf(mergeEvents([women, alsoWomen, men]))).toEqual([
+      ["site-a:1", "site-b:1"],
+      ["site-c:1"],
+    ]);
+  });
+
+  const bare = listing("site-a", { league: "Bundesliga" });
+  const german = listing("site-b", { league: "Germany Bundesliga" });
+  const austrian = listing("site-c", {
+    league: "Bundesliga",
+    leagueCountry: "AT",
+  });
+
+  test("is completed by a listing that says which one it is", () => {
+    expect(mergeEvents([bare, german])).toEqual([
+      {
+        ...bare,
+        league: german.league,
+        sources: [...bare.sources, ...german.sources],
+      },
+    ]);
+  });
+
+  test("once completed, keeps the other league with that name apart", () => {
+    const [first, second] = mergeEvents([bare, german, austrian]);
+
+    expect(first).toMatchObject({ league: "Germany Bundesliga" });
+    expect(second).toEqual(austrian);
+  });
+
+  test.for<[string, Partial<SportsEvent>, Partial<SportsEvent>]>([
+    [
+      "has another name",
+      { league: "Bundes" },
+      { league: "Germany Bundesliga" },
+    ],
+    [
+      "has another country",
+      { league: "Bundesliga", leagueCountry: "LU" },
+      { league: "Germany Bundesliga" },
+    ],
+    [
+      "is known already",
+      { league: "La Liga" },
+      { league: "Spain Primera Division" },
+    ],
+  ])("stays when it %s", ([, first, later]) => {
+    const [merged, ...others] = mergeEvents([
+      listing("site-a", first),
+      listing("site-b", later),
+    ]);
+
+    expect(others).toEqual([]);
+    expect(merged?.league).toBe(first.league);
+    expect(merged?.leagueCountry).toBe(first.leagueCountry);
+  });
 });
 
 test("does not change the events it receives", () => {
@@ -195,8 +338,8 @@ test("sorts by start time and keeps the source order when tied", () => {
 
 test("uses the rule it is given", () => {
   const events = [
-    listing("site-a", { teams: ["U. de Chile", "Colo-Colo"] }),
-    listing("site-b", { teams: ["Universidad de Chile", "Colo-Colo"] }),
+    listing("site-a", { teams: ["Albany", "Syracuse"] }),
+    listing("site-b", { teams: ["Boston", "Utica"] }),
   ];
   const rule = vi.fn(() => true);
 
