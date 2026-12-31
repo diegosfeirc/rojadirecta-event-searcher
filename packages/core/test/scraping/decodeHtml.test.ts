@@ -27,3 +27,19 @@ test("decodeHtml handles both mixed bytes and double-encoded UTF-8 together", ()
 
   expect(decodeHtml(mixed)).toBe("Fútbol España");
 });
+
+test.each([
+  ["FÃºtbol-España", "Fútbol-España"],
+  ["Ã‰ibar", "Éibar"],
+  ["Final â€“ Ida", "Final – Ida"],
+  ["São Paulo - Ângra", "São Paulo - Ângra"],
+])("repairs only the damaged part of %j", (damaged, expected) => {
+  expect(repairMojibake(damaged)).toBe(expected);
+});
+
+test("reads single bytes as Windows-1252, like browsers do", () => {
+  // 0x96 is an en dash there, and an invisible control character in ISO-8859-1.
+  expect(decodeHtml(Buffer.from("Espa\xf1a \x96 Chequia", "latin1"))).toBe(
+    "España – Chequia",
+  );
+});
