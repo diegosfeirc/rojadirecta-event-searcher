@@ -1,31 +1,7 @@
+import { chileanTeams } from "./chileanTeams.ts";
 import { europeanTeams } from "./europeanTeams.ts";
 import { mlsTeams } from "./mlsTeams.ts";
 import type { TeamAliases } from "./teams.ts";
-
-/** The first division of Chile. */
-const chileanTeams: TeamAliases = {
-  "Audax Italiano": ["Audax"],
-  Cobresal: [],
-  "Colo-Colo": [],
-  "Coquimbo Unido": ["Coquimbo"],
-  "Deportes Concepción": ["Dep. Concepción", "D. Concepción"],
-  "Deportes La Serena": ["La Serena", "Dep. La Serena", "D. La Serena"],
-  "Deportes Limache": ["Limache", "Dep. Limache", "D. Limache"],
-  // "Everton" is also the English club: it means both on purpose.
-  "Everton de Viña del Mar": [
-    "Everton Viña del Mar",
-    "Everton de Viña",
-    "Everton",
-  ],
-  Huachipato: [],
-  Ñublense: [],
-  "O'Higgins": [],
-  Palestino: [],
-  "Unión La Calera": ["U. La Calera", "La Calera"],
-  "Universidad Católica": ["U. Católica", "Católica", "La Católica", "UC"],
-  "Universidad de Chile": ["U. de Chile", "U. Chile", "La U"],
-  "Universidad de Concepción": ["U. de Concepción", "U. Concepción", "UdeC"],
-};
 
 /** Other clubs whose names the sources shorten or misspell so much that no rule could match them. */
 const shortenedTeams: TeamAliases = {

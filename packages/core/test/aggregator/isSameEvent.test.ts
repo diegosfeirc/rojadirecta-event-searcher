@@ -316,6 +316,11 @@ test.for<[Sport, Listing, Listing]>([
     ["New England Revolution - Columbus"],
   ],
   ["football", ["Everton - Palestino"], ["Everton de Viña - CD Palestino"]],
+  [
+    "football",
+    ["Dep. Iquique - Dep. Copiapo", "Chile Primera B"],
+    ["Deportes Iquique - Deportes Copiapó", "Primera B de Chile"],
+  ],
   ["baseball", ["Yankees - Red Sox"], ["New York Yankees - Boston Red Sox"]],
   ["handball", ["Hungary - Germany"], ["Hungría - Alemania"]],
   ["tennis", ["A. Zverev - C. Alcaraz"], ["Alexander Zverev - Carlos Alcaraz"]],
@@ -337,6 +342,16 @@ test.for<[Sport, Listing, Listing]>([
   ["american-football", ["Washington - Duke"], ["Washington St. - Duke"]],
   ["basketball", ["Loyola Chicago - Duke"], ["Loyola Maryland - Duke"]],
   ["football", ["Man City - Chelsea"], ["Manchester United - Chelsea"]],
+  [
+    "football",
+    ["Everton - Santiago Wanderers"],
+    ["Everton - Wolverhampton Wanderers"],
+  ],
+  [
+    "football",
+    ["Everton - Santiago Wanderers", "Copa Chile"],
+    ["Everton - Wolverhampton Wanderers", "FA Cup"],
+  ],
   ["football", ["Inter - Lazio"], ["AC Milan - Lazio"]],
   ["football", ["Niger - Mali"], ["Nigeria - Mali"]],
   ["football", ["Congo - Mali"], ["DR Congo - Mali"]],

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { americanFootballTeams } from "../../src/dictionary/americanFootballTeams.ts";
 import { baseballTeams } from "../../src/dictionary/baseballTeams.ts";
 import { basketballTeams } from "../../src/dictionary/basketballTeams.ts";
+import { chileanTeams } from "../../src/dictionary/chileanTeams.ts";
 import { colleges } from "../../src/dictionary/colleges.ts";
 import { countries } from "../../src/dictionary/countries.ts";
 import { europeanTeams } from "../../src/dictionary/europeanTeams.ts";
@@ -65,6 +66,7 @@ test.for<[string, TeamAliases, number]>([
   ["the MLB", baseballTeams, 30],
   ["the MLS", mlsTeams, 30],
   ["the NCAA Division I", colleges, 365],
+  ["the two divisions of Chile", chileanTeams, 32],
   // 20 of England, Spain and Italy, 18 of France, and two divisions of 18 of Germany.
   ["the big leagues of Europe", europeanTeams, 114],
   ["FIFA, Great Britain and the West Indies", countries, 213],
