@@ -42,6 +42,9 @@ test.for<[string, string, Sport?]>([
   ["Zverev A.", "Alexander Zverev", "tennis"],
   ["S. Rzeszow", "Stal Rzeszów"],
   ["1. FSV Mainz 05", "FSV Mainz 05"],
+  ["Mainz", "1. FSV Mainz 05"],
+  ["Hannover", "Hannover 96"],
+  ["Heidenheim", "1. FC Heidenheim 1846"],
   ["Widzew Lodz", "Widzew Łódź"],
   ["Espanyol B", "Espanyol II"],
   ["Espanyol (B)", "Espanyol B"],
@@ -52,13 +55,13 @@ test.for<[string, string, Sport?]>([
 });
 
 test.for<[string, string, Sport?]>([
-  ["Mainz", "1. FSV Mainz 05"],
-  ["Hannover", "Hannover 96"],
-  ["Heidenheim", "1. FC Heidenheim 1846"],
+  ["Albany", "1. FSV Albany 05"],
+  ["Utica", "Utica 96"],
+  ["Syracuse", "1. FC Syracuse 1846"],
   ["Miss. Valley", "Mississippi Valley", "volleyball"],
   ["Leuven", "OH Leuven"],
   ["Grasshopper", "Grasshoppers"],
-  ["Nottingham", "Nottingham Forest"],
+  ["Albany", "Albany Forest"],
   // Similar on purpose: only the other team can settle it.
   ["Sparta", "Spartak"],
   ["Willem", "Willem II"],
