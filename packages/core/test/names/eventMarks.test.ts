@@ -35,6 +35,15 @@ test("knows the leagues that do not write their marks", () => {
   });
 });
 
+test("does not take a league of another country for the one it knows", () => {
+  expect(
+    eventMarks(buildEvent({ league: "WSL", leagueCountry: "GB-ENG" })),
+  ).toEqual(WOMEN);
+  expect(
+    eventMarks(buildEvent({ league: "WSL", leagueCountry: "CL" })),
+  ).toEqual(NONE);
+});
+
 test("counts each age once", () => {
   expect(
     eventMarks(

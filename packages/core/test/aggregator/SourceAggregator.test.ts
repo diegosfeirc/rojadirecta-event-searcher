@@ -356,6 +356,19 @@ test("gives each league one name and country, and leaves the unknown ones", asyn
   ]);
 });
 
+test("reads the country that a source gives with its league", async () => {
+  const providers = buildProviders(1);
+  providers[0]?.listEvents.mockResolvedValue([
+    eventOf("site-0", { league: "BUNDESLIGA", leagueCountry: "DE" }),
+  ]);
+
+  const { events } = await new SourceAggregator(
+    toSources(providers),
+  ).listEvents(RANGE);
+
+  expect(events).toMatchObject([{ league: "Bundesliga", leagueCountry: "DE" }]);
+});
+
 describe("validation", () => {
   const listFrom = async (answer: unknown) => {
     const provider = new FakeProvider("site-a");
