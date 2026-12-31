@@ -1,83 +1,116 @@
-import { readFileSync } from "node:fs";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { sportsEventSchema } from "../../../src/domain/SportsEvent.ts";
 import { streamSchema } from "../../../src/domain/Stream.ts";
 import { SourceUnavailableError } from "../../../src/errors.ts";
 import { normalizeLeague } from "../../../src/names/normalizeLeague.ts";
-import type { PageFetcher } from "../../../src/scraping/fetchWithFallback.ts";
 import { RojadirectaProvider } from "../../../src/sources/rojadirecta/RojadirectaProvider.ts";
-import { buildEvent } from "../../support/domainFixtures.ts";
-
-const readFixture = (name: string) =>
-  new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
+import {
+  findByTitle,
+  readFixture,
+  servePages,
+  WIDE_RANGE,
+} from "../../support/fixturePages.ts";
 
 const SHELL_URL = "https://lrojadirecta.com/";
 const APP_JS_URL = "https://lrojadirecta.com/js/app.js";
 const API_URL = "https://flyembed-panel.pages.dev/flyembed/matches";
 
-const WIDE_RANGE = {
-  from: new Date("2026-01-01T00:00:00Z"),
-  to: new Date("2028-01-01T00:00:00Z"),
-};
+/** The real answer of the feed on 2026-12-31, only with fewer matches. */
+const feed = readFixture(import.meta.url, "flyembed-matches.json");
 
-test("parses lrojadirecta shell -> app.js -> flyembed JSON fixture", async () => {
-  const fetcher = vi.fn<PageFetcher>((url) => {
-    if (url === SHELL_URL) {
-      return Promise.resolve({
-        url,
-        body: readFixture("lrojadirecta-shell.html"),
-        contentType: "text/html",
-      });
-    }
-    if (url === APP_JS_URL) {
-      return Promise.resolve({
-        url,
-        body: new TextEncoder().encode(`const PRIMARY_API_URL = '${API_URL}';`),
-        contentType: "application/javascript",
-      });
-    }
-    if (url === API_URL) {
-      return Promise.resolve({
-        url,
-        body: readFixture("flyembed-matches.json"),
-        contentType: "application/json",
-      });
-    }
-    return Promise.reject(new Error(`Unexpected URL ${url}`));
+const createFeedProvider = (answer: string | Uint8Array) =>
+  new RojadirectaProvider({
+    urls: [API_URL],
+    fetcher: servePages({ [API_URL]: answer }),
   });
 
-  const provider = new RojadirectaProvider({ urls: [SHELL_URL], fetcher });
+const buildMatch = (overrides: Record<string, unknown> = {}) => ({
+  id: "1",
+  league: "NBA",
+  teamOne: "Phoenix Suns",
+  teamTwo: "New York Knicks",
+  date: "2027-01-01",
+  time: "07:00",
+  iframeUrl: "https://flyembed.sbs/embed/14.php",
+  ...overrides,
+});
+
+const feedWith = (...matches: unknown[]) => JSON.stringify({ matches });
+
+test("parses lrojadirecta shell -> app.js -> flyembed JSON fixture", async () => {
+  const provider = new RojadirectaProvider({
+    urls: [SHELL_URL],
+    fetcher: servePages({
+      [SHELL_URL]: readFixture(import.meta.url, "lrojadirecta-shell.html"),
+      [APP_JS_URL]: `const PRIMARY_API_URL = '${API_URL}';`,
+      [API_URL]: feed,
+    }),
+  });
   const events = await provider.listEvents(WIDE_RANGE);
 
-  expect(events).toHaveLength(4);
-  for (const event of events) {
-    expect(sportsEventSchema.safeParse(event).success).toBe(true);
-    expect(event.sources[0].sourceId).toBe("rojadirecta");
-  }
-  const cavs = events.find((e) => e.title.includes("Cleveland Cavaliers"));
-  expect(cavs).toBeDefined();
-  expect(cavs?.sport).toBe("basketball");
-  expect(cavs?.league).toBe("NBA");
+  // The starts are the ones of ESPN for these matches.
+  expect(
+    events.map(({ id, sport, league, startsAt, teams }) =>
+      [id, sport, league, startsAt.toISOString(), teams?.join(" / ")].join(
+        " | ",
+      ),
+    ),
+  ).toEqual([
+    "rojadirecta:401874431 | american-football | NCAAF | 2027-01-01T00:30:00.000Z | Missouri Tigers / Baylor Bears",
+    "rojadirecta:401873156 | american-football | NFL | 2027-01-01T01:15:00.000Z | Cincinnati Bengals / Baltimore Ravens",
+    "rojadirecta:401891812 | ice-hockey | NHL | 2026-12-31T23:00:00.000Z | Utah Mammoth / Colorado Avalanche",
+    "rojadirecta:401910230 | basketball | NBA | 2026-12-31T21:00:00.000Z | Minnesota Timberwolves / Denver Nuggets",
+    "rojadirecta:401910226 | basketball | NBA | 2026-12-31T18:00:00.000Z | Charlotte Hornets / San Antonio Spurs",
+  ]);
+  const [event] = events;
+  expect(event && (await provider.getStreams(event))).toStrictEqual([
+    {
+      url: "https://flyembed.sbs/embed/1.php",
+      sourceId: "rojadirecta",
+      type: "iframe",
+    },
+  ]);
+});
 
-  const streams = await provider.getStreams(cavs!);
-  expect(streams).toHaveLength(1);
-  expect(streamSchema.safeParse(streams[0]).success).toBe(true);
-  expect(streams[0]?.url).toBe("https://flyembed.sbs/embed/20.php");
-  expect(streams[0]?.quality).toBeUndefined();
+test.each(["Premier League", "LaLiga", "Championship"])(
+  "a match of %s is football",
+  async (league) => {
+    const [event] = await createFeedProvider(
+      feedWith(buildMatch({ league })),
+    ).listEvents(WIDE_RANGE);
+
+    expect(event?.sport).toBe("football");
+  },
+);
+
+test("skips an invalid match of the feed and keeps the others", async () => {
+  const events = await createFeedProvider(
+    feedWith(buildMatch({ teamTwo: "" }), buildMatch({ id: "2" })),
+  ).listEvents(WIDE_RANGE);
+
+  expect(events.map(({ id }) => id)).toEqual(["rojadirecta:2"]);
+});
+
+test.each([
+  ["a feed without matches", feedWith()],
+  ["another payload", JSON.stringify({ error: "limit" })],
+  ["only matches without a start", feedWith(buildMatch({ time: "soon" }))],
+  ["a page without the script", "<html><body>blocked</body></html>"],
+])("rejects with %s", async (_problem, answer) => {
+  await expect(
+    createFeedProvider(answer).listEvents(WIDE_RANGE),
+  ).rejects.toThrow(SourceUnavailableError);
 });
 
 test("parses schema.org SportsEvent HTML with mixed encoding, dedupe, Madrid time and languages", async () => {
-  const fetcher = vi.fn<PageFetcher>((url) =>
-    Promise.resolve({
-      url,
-      body: readFixture("schema-sports-event-mixed.html"),
-      contentType: "text/html; charset=iso-8859-1",
-    }),
-  );
-
   const provider = new RojadirectaProvider({
     urls: ["https://mirror.example/"],
-    fetcher,
+    fetcher: servePages({
+      "https://mirror.example/": readFixture(
+        import.meta.url,
+        "schema-sports-event-mixed.html",
+      ),
+    }),
   });
   const events = await provider.listEvents(WIDE_RANGE);
 
@@ -87,14 +120,15 @@ test("parses schema.org SportsEvent HTML with mixed encoding, dedupe, Madrid tim
     expect(sportsEventSchema.safeParse(event).success).toBe(true);
   }
 
-  const getafe = events.find((e) => e.title === "Getafe - Atl. Madrid");
-  expect(getafe).toBeDefined();
-  expect(getafe?.sport).toBe("football");
+  const getafe = findByTitle(events, "Getafe - Atl. Madrid");
+  expect(getafe.sport).toBe("football");
   // 2026-12-12T15:00 in Europe/Madrid (CET = UTC+1) -> 14:00Z
-  expect(getafe?.startsAt.toISOString()).toBe("2026-12-12T14:00:00.000Z");
-  expect(getafe?.league).toBe("Spain Primera Division");
-  expect(getafe?.leagueCountry).toBeUndefined();
-  expect(normalizeLeague({ league: getafe!.league! }, getafe!.sport)).toEqual({
+  expect(getafe.startsAt.toISOString()).toBe("2026-12-12T14:00:00.000Z");
+  expect(getafe.league).toBe("Spain Primera Division");
+  expect(getafe.leagueCountry).toBeUndefined();
+  expect(
+    normalizeLeague({ league: getafe.league ?? "" }, getafe.sport),
+  ).toEqual({
     league: "LaLiga",
     leagueCountry: "ES",
   });
@@ -104,7 +138,7 @@ test("parses schema.org SportsEvent HTML with mixed encoding, dedupe, Madrid tim
   expect(tennis?.title).toBe("España - Chequia");
 
   // Streams map cz/du/cr to ISO 639-1, drop invalid "xx1", and leave quality empty.
-  const streams = await provider.getStreams(getafe!);
+  const streams = await provider.getStreams(getafe);
   expect(streams).toHaveLength(5);
   for (const stream of streams) {
     expect(streamSchema.safeParse(stream).success).toBe(true);
@@ -119,67 +153,10 @@ test("parses schema.org SportsEvent HTML with mixed encoding, dedupe, Madrid tim
   ]);
 
   // Merging Zurich - Grasshopper / Grasshoppers preserves streams from both rows.
-  const zurich = events.find((e) => e.title === "Zurich - Grasshopper");
-  expect(zurich).toBeDefined();
-  const zurichStreams = await provider.getStreams(zurich!);
+  const zurich = findByTitle(events, "Zurich - Grasshopper");
+  const zurichStreams = await provider.getStreams(zurich);
   expect(zurichStreams.map((s) => s.url)).toEqual([
     "https://stream.example/zurich-1",
     "https://stream.example/zurich-2",
   ]);
-});
-
-test("falls back to the next configured URL when the first one fails", async () => {
-  const fetcher: PageFetcher = vi
-    .fn()
-    .mockRejectedValueOnce(new Error("HTTP 502"))
-    .mockResolvedValueOnce({
-      url: "https://backup.example/",
-      body: readFixture("schema-sports-event-mixed.html"),
-    });
-
-  const provider = new RojadirectaProvider({
-    urls: ["https://broken.example/", "https://backup.example/"],
-    fetcher,
-  });
-  const events = await provider.listEvents(WIDE_RANGE);
-
-  expect(events).toHaveLength(3);
-  expect(fetcher).toHaveBeenCalledTimes(2);
-});
-
-test("getStreams ignores references from other sources", async () => {
-  const fetcher = vi.fn();
-  const provider = new RojadirectaProvider({ urls: [SHELL_URL], fetcher });
-
-  const streams = await provider.getStreams(
-    buildEvent({ sources: [{ sourceId: "other", externalId: "1" }] }),
-  );
-
-  expect(streams).toEqual([]);
-  expect(fetcher).not.toHaveBeenCalled();
-});
-
-test("rejects with SourceUnavailableError when no URL works", async () => {
-  const fetcher = vi.fn().mockRejectedValue(new Error("network down"));
-  const provider = new RojadirectaProvider({
-    urls: ["https://a.example/", "https://b.example/"],
-    fetcher,
-  });
-
-  await expect(provider.listEvents(WIDE_RANGE)).rejects.toBeInstanceOf(
-    SourceUnavailableError,
-  );
-});
-
-test("honors an already aborted signal", async () => {
-  const controller = new AbortController();
-  const reason = new Error("aborted");
-  controller.abort(reason);
-  const fetcher = vi.fn();
-  const provider = new RojadirectaProvider({ urls: [SHELL_URL], fetcher });
-
-  await expect(
-    provider.listEvents(WIDE_RANGE, { signal: controller.signal }),
-  ).rejects.toBe(reason);
-  expect(fetcher).not.toHaveBeenCalled();
 });

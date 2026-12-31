@@ -1,26 +1,33 @@
 import { load, type CheerioAPI } from "cheerio";
 import { z } from "zod";
-import { createEventId, type SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
 import { decodeHtml } from "../../scraping/decodeHtml.ts";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
+import { readJson } from "../../scraping/readJson.ts";
+import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
-  addUniqueStreams,
-  buildExternalId,
-  deduplicateSchedule,
+  readSourceTime,
   resolveHttpUrl,
   splitTeams,
   type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
-import { normalizeLanguage } from "../../scraping/sourceLanguage.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
-import { parseSourceTime } from "../../time/parseSourceTime.ts";
 
 export const ROJADIRECTA_SOURCE_ID = "rojadirecta";
-export const ROJADIRECTA_TIME_ZONE = "Europe/Madrid";
+/** The zone of the classic pages, whose `startDate` has no offset. */
+const SCHEMA_TIME_ZONE = "Europe/Madrid";
+/**
+ * The `flyembed` feed is 5 hours ahead of UTC, although the script of the site
+ * reads it as UTC and so shows every match 5 hours late. The site does not say
+ * its zone: this one was inferred on 2026-12-31, when 22 of 22 events were 5
+ * hours after their start in ESPN, whose ids the feed uses.
+ *
+ * 5 hours is also what New York is behind UTC in winter. If the feed adds that
+ * offset by mistake, it will be 4 hours ahead when daylight saving time starts
+ * there, on 2027-03-14. Compare it with ESPN again on that day.
+ */
+const FLYEMBED_TIME_ZONE = "Asia/Karachi";
 
 const SCHEMA_EVENT_SELECTOR = '[itemtype="http://schema.org/SportsEvent"]';
-const TR_EVENT_CARD_SELECTOR = "article.tr-event-card";
 
 const flyembedMatchSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
@@ -43,24 +50,8 @@ const flyembedMatchSchema = z.object({
     .optional(),
 });
 
-const flyembedPayloadSchema = z.object({
-  matches: z.array(flyembedMatchSchema),
-});
-
-export type ParsedSourcePage = ParsedSchedule;
-
-export interface RojadirectaParseOptions {
-  /** Time zone for `schema.org/SportsEvent` `startDate` without offset. */
-  timeZone?: string;
-  /**
-   * Time zone for `flyembed` `date`/`time` fields when `ts_et` is absent.
-   * Note: lrojadirecta's `js/app.js` appends `Z` (UTC), though live data on
-   * 2026-12-31 appeared offset by +5 hours (`Asia/Karachi`).
-   */
-  flyembedTimeZone?: string;
-  /** Reference instant used when `.tr-event-card` only shows `DD/MM`. */
-  referenceDate?: Date;
-}
+/** The matches are checked one by one, so that an invalid one does not hide the others. */
+const flyembedPayloadSchema = z.object({ matches: z.array(z.unknown()) });
 
 /** Extracts the `js/app.js` script URL referenced by an `lrojadirecta.com` HTML shell. */
 export const findAppScriptUrl = (
@@ -83,119 +74,73 @@ export const findFlyembedApiUrl = (scriptText: string): string | undefined => {
  * Parses a Rojadirecta response in any of its supported layouts:
  * 1. `flyembed` JSON API (`{ matches: [...] }`) used by `lrojadirecta.com`.
  * 2. `schema.org/SportsEvent` HTML (classic markup with mixed UTF-8/Latin-1).
- * 3. Rendered `.tr-event-card` HTML.
  * Returns `undefined` when the HTML looks like an unhydrated shell.
  */
 export const parseRojadirecta = (
   response: PageResponse,
-  options: RojadirectaParseOptions = {},
-): ParsedSourcePage | undefined => {
-  const text = decodeHtml(response.body);
-  const trimmed = text.trimStart();
-  if (
-    response.contentType?.includes("application/json") ||
-    trimmed.startsWith("{")
-  ) {
-    return parseFlyembedJson(
-      text,
-      response.url,
-      options.flyembedTimeZone ?? "UTC",
-    );
-  }
-  const $ = load(text);
-  if ($(SCHEMA_EVENT_SELECTOR).length > 0) {
-    return parseSchemaOrgEvents(
-      $,
-      response.url,
-      options.timeZone ?? ROJADIRECTA_TIME_ZONE,
-    );
-  }
-  if ($(TR_EVENT_CARD_SELECTOR).length > 0) {
-    return parseTrEventCards(
-      $,
-      response.url,
-      options.timeZone ?? ROJADIRECTA_TIME_ZONE,
-      options.referenceDate ?? new Date(),
-    );
-  }
-  return undefined;
+): ParsedSchedule | undefined => {
+  const json = readJson(response);
+  if (json !== undefined) return parseFlyembedJson(json, response.url);
+  const $ = load(decodeHtml(response.body));
+  return $(SCHEMA_EVENT_SELECTOR).length > 0
+    ? parseSchemaOrgEvents($, response.url)
+    : undefined;
 };
 
-const parseFlyembedJson = (
-  rawJson: string,
-  baseUrl: string,
-  timeZone: string,
-): ParsedSourcePage => {
-  const payload = flyembedPayloadSchema.parse(JSON.parse(rawJson));
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
+const parseFlyembedJson = (json: unknown, baseUrl: string): ParsedSchedule => {
+  const payload = flyembedPayloadSchema.parse(json);
+  const builder = new ScheduleBuilder({
+    sourceId: ROJADIRECTA_SOURCE_ID,
+    baseUrl,
+  });
 
-  for (const match of payload.matches) {
-    const startsAt = readFlyembedStart(match, timeZone);
-    if (!startsAt) continue;
-    const title = `${match.teamOne} - ${match.teamTwo}`;
-    const externalId = buildExternalId(title, startsAt);
-    const id = createEventId({
-      sourceId: ROJADIRECTA_SOURCE_ID,
-      externalId,
-    });
-    const league = match.league;
-    rawEvents.push({
-      id,
-      sport: mapSport([league]),
-      title,
-      teams: [match.teamOne, match.teamTwo],
-      ...(league ? { league } : {}),
-      startsAt,
-      sources: [{ sourceId: ROJADIRECTA_SOURCE_ID, externalId }],
-    });
-
-    const candidateStreams: Stream[] = [];
-    const addStream = (rawUrl: string | undefined, rawLang?: string) => {
-      const url = resolveHttpUrl(rawUrl, baseUrl);
-      if (!url) return;
-      const language = normalizeLanguage(rawLang);
-      candidateStreams.push({
-        url,
-        sourceId: ROJADIRECTA_SOURCE_ID,
-        type: "iframe",
-        ...(language ? { language } : {}),
-      });
-    };
-    addStream(match.iframeUrl);
-    addStream(match.iframe1);
-    for (const s of match.streams ?? []) {
-      addStream(s.link ?? s.url, s.language);
+  for (const candidate of payload.matches) {
+    const { data: match } = flyembedMatchSchema.safeParse(candidate);
+    if (!match) {
+      builder.addUnreadable();
+      continue;
     }
-    addUniqueStreams(streamsByEventId, id, candidateStreams);
+    builder.add({
+      externalId: match.id,
+      title: `${match.teamOne} - ${match.teamTwo}`,
+      teams: [match.teamOne, match.teamTwo],
+      // The feed names the league, but never the sport of the football ones.
+      sport: mapSport([match.league], "football"),
+      league: match.league,
+      startsAt: readFlyembedStart(match),
+      links: [
+        { url: match.iframeUrl },
+        { url: match.iframe1 },
+        ...(match.streams ?? []).map(({ link, url, language }) => ({
+          url: link ?? url,
+          language,
+        })),
+      ],
+    });
   }
 
-  return deduplicateSchedule(rawEvents, streamsByEventId);
+  return builder.build();
 };
 
-const readFlyembedStart = (
-  match: z.infer<typeof flyembedMatchSchema>,
-  timeZone: string,
-): Date | undefined => {
-  if (match.ts_et !== undefined) {
-    return new Date(match.ts_et * 1000);
-  }
-  if (!match.date || !match.time) return undefined;
-  const local = `${match.date}T${match.time.slice(0, 5)}`;
-  try {
-    return parseSourceTime(local, timeZone);
-  } catch {
-    return undefined;
-  }
+const readFlyembedStart = ({
+  ts_et,
+  date,
+  time,
+}: z.infer<typeof flyembedMatchSchema>): Date | undefined => {
+  if (ts_et !== undefined) return new Date(ts_et * 1000);
+  if (!date || !time) return undefined;
+  return readSourceTime(`${date}T${time.slice(0, 5)}`, FLYEMBED_TIME_ZONE);
 };
 
 const parseSchemaOrgEvents = (
   $: CheerioAPI,
   baseUrl: string,
-  timeZone: string,
-): ParsedSourcePage => {
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
+): ParsedSchedule => {
+  const builder = new ScheduleBuilder({
+    sourceId: ROJADIRECTA_SOURCE_ID,
+    baseUrl,
+    timeZone: SCHEMA_TIME_ZONE,
+  });
 
   $(SCHEMA_EVENT_SELECTOR).each((_, el) => {
     const row = $(el);
@@ -205,151 +150,33 @@ const parseSchemaOrgEvents = (
       .first()
       .attr("content")
       ?.trim();
-    if (!title || !startRaw) return;
-    let startsAt: Date;
-    try {
-      startsAt = parseSourceTime(startRaw, timeZone);
-    } catch {
-      return;
-    }
-
     const menuTitle = row.find(".menutitle").first();
     const sportEs = menuTitle.find("span.es").first().text().trim();
     const sportEn = menuTitle.find("span.en").first().text().trim();
-    const headerText = menuTitle.text();
-    const leagueMatch = /\(([^)]+)\)\s*:/.exec(headerText);
-    const league = leagueMatch?.[1]?.trim();
-    const teams = splitTeams(title);
-    const externalId = buildExternalId(title, startsAt);
-    const id = createEventId({
-      sourceId: ROJADIRECTA_SOURCE_ID,
-      externalId,
-    });
+    // Keep the site's exact league string (e.g. "Spain Primera Division") so
+    // the aggregator normalizes it without a conflicting leagueCountry.
+    const league = /\(([^)]+)\)\s*:/.exec(menuTitle.text())?.[1];
 
-    rawEvents.push({
-      id,
+    builder.add({
+      title,
+      teams: splitTeams(title),
       sport: mapSport([sportEn, sportEs, league]),
-      title,
-      ...(teams ? { teams } : {}),
-      // Keep the site's exact league string (e.g. "Spain Primera Division") so
-      // the aggregator normalizes it without a conflicting leagueCountry.
-      ...(league ? { league } : {}),
-      startsAt,
-      sources: [{ sourceId: ROJADIRECTA_SOURCE_ID, externalId }],
-    });
-
-    const streams: Stream[] = [];
-    row.find("table.taboastreams tr").each((__, tr) => {
-      const link = $(tr).find('a[rel="nofollow"][target="_blank"]').first();
-      const url = resolveHttpUrl(link.attr("href"), baseUrl);
-      if (!url) return;
-      const cells = $(tr).find("td");
-      // Columns: P2P | Name | Lang | Type | Kbps | Play.
-      // Kbps is ignored because the site reports 1000 for every link (SCRUM-18).
-      const language = normalizeLanguage(cells.eq(2).text());
-      streams.push({
-        url,
-        sourceId: ROJADIRECTA_SOURCE_ID,
-        type: "iframe",
-        ...(language ? { language } : {}),
-      });
-    });
-    addUniqueStreams(streamsByEventId, id, streams);
-  });
-
-  return deduplicateSchedule(rawEvents, streamsByEventId);
-};
-
-const parseTrEventCards = (
-  $: CheerioAPI,
-  baseUrl: string,
-  timeZone: string,
-  referenceDate: Date,
-): ParsedSourcePage => {
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
-
-  $(TR_EVENT_CARD_SELECTOR).each((_, el) => {
-    const parsed = readTrEventCard($, $(el), baseUrl, timeZone, referenceDate);
-    if (!parsed) return;
-    rawEvents.push(parsed.event);
-    addUniqueStreams(streamsByEventId, parsed.event.id, parsed.streams);
-  });
-
-  return deduplicateSchedule(rawEvents, streamsByEventId);
-};
-
-const readTrEventCard = (
-  $: CheerioAPI,
-  card: ReturnType<CheerioAPI>,
-  baseUrl: string,
-  timeZone: string,
-  referenceDate: Date,
-): { event: SportsEvent; streams: Stream[] } | undefined => {
-  const home = card.find(".team-t1").first().text().trim();
-  const away = card.find(".team-t2").first().text().trim();
-  const title =
-    home && away
-      ? `${home} - ${away}`
-      : card.find(".tr-match-title").first().text().replace(/\s+/g, " ").trim();
-  const timeText = card.find(".tr-event-time").first().text().trim();
-  const tzLabel = card.find(".tr-event-tz-label").first().text().trim();
-  const dateMatch = /(\d{1,2})\/(\d{1,2})/.exec(tzLabel);
-  if (!title || !/^\d{1,2}:\d{2}$/.test(timeText) || !dateMatch) {
-    return undefined;
-  }
-  const day = Number(dateMatch[1]);
-  const month = Number(dateMatch[2]);
-  const year = referenceDate.getUTCFullYear();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const local = `${String(year)}-${pad(month)}-${pad(day)}T${timeText.padStart(5, "0")}`;
-  let startsAt: Date;
-  try {
-    startsAt = parseSourceTime(local, timeZone);
-  } catch {
-    return undefined;
-  }
-  const badgeTitle = card.find(".tr-competition-badge").first().attr("title");
-  const leagueRaw = card
-    .find(".tr-league-name")
-    .first()
-    .text()
-    .replace(/\s*\(\d+\s*-\s*\d+\)\s*$/, "")
-    .trim();
-  const league = leagueRaw || undefined;
-  const externalId = buildExternalId(title, startsAt);
-  const id = createEventId({
-    sourceId: ROJADIRECTA_SOURCE_ID,
-    externalId,
-  });
-  const teams: [string, string] | undefined =
-    home && away ? [home, away] : splitTeams(title);
-
-  const streams: Stream[] = [];
-  card.find("a.channel-stream-link[href]").each((__, link) => {
-    const url = resolveHttpUrl($(link).attr("href"), baseUrl);
-    if (!url) return;
-    const language = normalizeLanguage(
-      $(link).find(".channel-badge-quality").first().text(),
-    );
-    streams.push({
-      url,
-      sourceId: ROJADIRECTA_SOURCE_ID,
-      type: "iframe",
-      ...(language ? { language } : {}),
+      league,
+      startsAt: readSourceTime(startRaw ?? "", SCHEMA_TIME_ZONE),
+      links: row
+        .find("table.taboastreams tr")
+        .toArray()
+        .map((tr) => ({
+          url: $(tr)
+            .find('a[rel="nofollow"][target="_blank"]')
+            .first()
+            .attr("href"),
+          // Columns: P2P | Name | Lang | Type | Kbps | Play.
+          // Kbps is ignored because the site reports 1000 for every link (SCRUM-18).
+          language: $(tr).find("td").eq(2).text(),
+        })),
     });
   });
 
-  return {
-    event: {
-      id,
-      sport: mapSport([badgeTitle, league]),
-      title,
-      ...(teams ? { teams } : {}),
-      ...(league ? { league } : {}),
-      startsAt,
-      sources: [{ sourceId: ROJADIRECTA_SOURCE_ID, externalId }],
-    },
-    streams,
-  };
+  return builder.build();
 };

@@ -6,6 +6,7 @@ import { eventMarks } from "../names/eventMarks.ts";
 import { findLeague } from "../names/normalizeLeague.ts";
 import { teamDirectory, type TeamName } from "../names/TeamDirectory.ts";
 import { foldText } from "../names/words.ts";
+import { parseSourceTime } from "../time/parseSourceTime.ts";
 
 const MAX_START_DIFFERENCE_MS = 30 * 60_000;
 const TEAM_SIMILARITY_THRESHOLD = 0.8;
@@ -48,6 +49,19 @@ export const splitTeams = (
   const home = parts[0]?.trim() ?? "";
   const away = parts[1]?.trim() ?? "";
   return home && away ? [home, away] : undefined;
+};
+
+/** The instant of a time that a site writes, or `undefined` when it is not one: the builder counts that row as unreadable. */
+export const readSourceTime = (
+  local: string,
+  timeZone: string,
+): Date | undefined => {
+  try {
+    return parseSourceTime(local, timeZone);
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
 };
 
 /** Resolves an HTTP(S) URL against a page URL, ignoring non-http(s) schemes. */

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { SportsEvent } from "../../src/domain/SportsEvent.ts";
 import type { PageFetcher } from "../../src/scraping/fetchWithFallback.ts";
 
 /** Covers every date of the fixtures. */
@@ -23,3 +24,13 @@ export const servePages =
       typeof page === "string" ? new TextEncoder().encode(page) : page;
     return Promise.resolve({ url, body });
   };
+
+/** The event with that title. It throws when there is none, which says more than a failed check on `undefined`. */
+export const findByTitle = (
+  events: readonly SportsEvent[],
+  title: string,
+): SportsEvent => {
+  const event = events.find((candidate) => candidate.title === title);
+  if (!event) throw new Error(`No event has the title "${title}".`);
+  return event;
+};

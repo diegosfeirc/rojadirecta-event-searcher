@@ -39,8 +39,10 @@ export class AgendaDay {
         `${date.toString()}T${clock.padStart(5, "0")}`,
         this.timeZone,
       );
-    } catch {
-      return undefined; // like 25:00: whoever builds the schedule counts it as unreadable
+    } catch (error) {
+      // A time like 25:00: the builder counts that row as unreadable.
+      if (error instanceof RangeError) return undefined;
+      throw error;
     }
   }
 }
