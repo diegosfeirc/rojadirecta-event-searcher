@@ -80,6 +80,14 @@ test("converts every variable", () => {
   });
 });
 
+test("accepts the scheme of a source URL in any case", () => {
+  const url = "HTTPS://example.test/";
+
+  expect(loadConfig({ ROJADIRECTA_URLS: url }).sourceUrls.rojadirecta).toEqual([
+    url,
+  ]);
+});
+
 test("reads only the environment it receives", () => {
   vi.stubEnv("MINIMUM_QUALITY", "1");
 

@@ -59,7 +59,7 @@ const sourceList = z
   )
   .default(["rojadirecta"]);
 
-const httpUrl = z.url(HTTP_URLS).regex(/^https?:\/\/[^\s]+$/, HTTP_URLS);
+const httpUrl = z.url(HTTP_URLS).regex(/^https?:\/\/[^\s]+$/i, HTTP_URLS);
 
 const urlList = (defaults: readonly [string, ...string[]]) =>
   z
