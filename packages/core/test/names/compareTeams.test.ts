@@ -44,6 +44,7 @@ test.for<[string, string, Sport?]>([
   ["1. FSV Mainz 05", "FSV Mainz 05"],
   ["Widzew Lodz", "Widzew Łódź"],
   ["Espanyol B", "Espanyol II"],
+  ["Espanyol (B)", "Espanyol B"],
   ["Willem II", "Willem II"],
   ["Rosenheim 1860 04", "04 Rosenheim 1860"],
 ])("certainly the same: %s and %s", (pair) => {
@@ -76,6 +77,7 @@ test.for<[string, string, Sport?]>([
   ["U. Catolica", "U. de Chile"],
   ["Al Ahly", "Al Ahli"],
   ["Espanyol", "Espanyol B"],
+  ["Espanyol", "Espanyol (II)"],
   ["Colo-Colo", "Colo-Colo B"],
   ["Hannover 96", "Hannover 97"],
   ["Austria", "Australia"],

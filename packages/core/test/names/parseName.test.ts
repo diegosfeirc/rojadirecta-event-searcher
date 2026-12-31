@@ -34,15 +34,23 @@ describe("reserve teams", () => {
     ["Real Sociedad II", ["real", "sociedad"]],
     ["Celta de Vigo II", ["celta", "de", "vigo"]],
     ["FC Barcelona B", ["barcelona"]],
+    ["Espanyol (B)", ["espanyol"]],
+    ["Real Sociedad (II)", ["real", "sociedad"]],
+    ["Espanyol (B) (W)", ["espanyol"]],
   ])("sets the mark of %s apart", ([name, expected]) => {
     expect(textsOf(name)).toEqual(expected);
     expect(parseName(name).reserveMark).not.toBe("");
   });
 
-  test.for(["Termalica B-B.", "Termalica B.", "Atalanta-B", "B", "II", "Roma"])(
-    "finds none in %s",
-    (name) => {
-      expect(parseName(name).reserveMark).toBe("");
-    },
-  );
+  test.for([
+    "Termalica B-B.",
+    "Termalica B.",
+    "Atalanta-B",
+    "B",
+    "(B)",
+    "II",
+    "Roma",
+  ])("finds none in %s", (name) => {
+    expect(parseName(name).reserveMark).toBe("");
+  });
 });
