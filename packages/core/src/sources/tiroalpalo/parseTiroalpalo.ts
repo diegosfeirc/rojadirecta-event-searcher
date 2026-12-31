@@ -71,7 +71,7 @@ export const parseTiroalpalo = (
 
     rawEvents.push({
       id,
-      sport: mapSport(href, league),
+      sport: mapSport([href, league]),
       title,
       ...(teams ? { teams } : {}),
       ...(league ? { league } : {}),

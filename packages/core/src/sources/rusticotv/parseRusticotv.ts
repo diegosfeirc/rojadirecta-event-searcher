@@ -94,7 +94,7 @@ export const parseRusticotvAgenda = (
 
     rawEvents.push({
       id,
-      sport: mapSport(item.attr("class"), league),
+      sport: mapSport([item.attr("class"), league]),
       title,
       ...(teams ? { teams } : {}),
       ...(league ? { league } : {}),

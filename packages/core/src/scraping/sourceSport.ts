@@ -1,33 +1,64 @@
 import type { Sport } from "../domain/SportsEvent.ts";
+import { findSportOfLeague } from "../names/normalizeLeague.ts";
 import { foldText } from "../names/words.ts";
 
+/** Words that can only mean one sport. The first rule that matches wins. */
 const SPORT_RULES: readonly [RegExp, Sport][] = [
-  [/\b(?:american football|futbol americano|nfl|ncaaf)\b/, "american-football"],
+  // Known sports that the model does not have. They are here so that they are
+  // never taken for football, nor for the default sport of a site.
+  [
+    /\b(?:australian football|afl|futsal|futbol sala|wwe|aew|wrestling|lucha libre|darts?|dardos|cycling|ciclismo|golf|snooker|billiards?|billar)\b/,
+    "other",
+  ],
+  [
+    /\b(?:american football|futbol americano|college football|ncaa football|nfl|ncaaf)\b/,
+    "american-football",
+  ],
   [/\b(?:ice hockey|hockey hielo|hockey|nhl|iihf)\b/, "ice-hockey"],
-  [/\b(?:football|futbol|soccer)\b/, "football"],
-  [/\b(?:basketball|baloncesto|basket|nba|ncaab)\b/, "basketball"],
+  [
+    /\b(?:basketball|baloncesto|basquetbol|basquet|basket|w?nba|ncaa[bmw]|euroleague|euroliga)\b/,
+    "basketball",
+  ],
+  [/\bncaa\b/, "other"], // it says nothing without the name of the sport
   [/\b(?:baseball|beisbol|mlb)\b/, "baseball"],
-  [/\b(?:boxing|boxeo)\b/, "boxing"],
+  [/\b(?:box|boxing|boxeo)\b/, "boxing"],
   [/\b(?:mma|ufc|combat|combate|fight)\b/, "mma"],
-  [/\b(?:tennis|tenis|atp|wta|davis cup|united cup)\b/, "tennis"],
+  [/\b(?:tennis|tenis|atp|wta|davis cup|copa davis|united cup)\b/, "tennis"],
   [/\b(?:cricket|criquet)\b/, "cricket"],
   [/\b(?:handball|balonmano)\b/, "handball"],
   [/\b(?:volleyball|voleibol)\b/, "volleyball"],
   [/\b(?:rugby)\b/, "rugby"],
   [
-    /\b(?:motorsport|automovilismo|formula ?1|f1|motogp|moto ?2|moto ?3)\b/,
+    /\b(?:motor ?sports?|automovilismo|formula ?1|f1|motogp|moto ?2|moto ?3|nascar)\b/,
     "motorsport",
   ],
 ];
 
-/** Maps Spanish or English sport labels (or league names) to the closed `Sport` enum. */
-export const mapSport = (...hints: (string | undefined)[]): Sport => {
-  for (const hint of hints) {
-    if (!hint) continue;
-    const normalized = foldText(hint);
-    for (const [pattern, sport] of SPORT_RULES) {
-      if (pattern.test(normalized)) return sport;
-    }
+const FOOTBALL = /\b(?:football|futbol|soccer)\b/;
+
+/**
+ * Maps the Spanish or English labels of a site (sports or league names) to the
+ * closed `Sport` enum. A word of one sport goes first, then a league that the
+ * dictionary knows, and then plain "football", which many sites also write next
+ * to other sports.
+ *
+ * @param fallback the sport of a site that does not label its main one
+ */
+export const mapSport = (
+  labels: readonly (string | undefined)[],
+  fallback: Sport = "other",
+): Sport => {
+  // Hyphens too become spaces, so that `american-football` is not plain football.
+  const texts = labels.map((label = "") =>
+    foldText(label).replace(/[^\p{L}\p{N}]+/gu, " "),
+  );
+  for (const text of texts) {
+    const rule = SPORT_RULES.find(([pattern]) => pattern.test(text));
+    if (rule) return rule[1];
   }
-  return "other";
+  for (const text of texts) {
+    const sport = findSportOfLeague(text);
+    if (sport) return sport;
+  }
+  return texts.some((text) => FOOTBALL.test(text)) ? "football" : fallback;
 };

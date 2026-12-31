@@ -3,6 +3,7 @@ import { leaguesBySport } from "../../src/dictionary/leagues.ts";
 import type { Sport } from "../../src/domain/SportsEvent.ts";
 import {
   findLeague,
+  findSportOfLeague,
   normalizeLeague,
   type LeagueName,
 } from "../../src/names/normalizeLeague.ts";
@@ -137,3 +138,13 @@ test.for(everyLeague)(
     expect(normalizeLeague(expected, sport)).toStrictEqual(expected);
   },
 );
+
+test.each<[string, Sport | undefined]>([
+  ["LaLiga", "football"],
+  ["NBA", "basketball"],
+  ["Davis Cup", "tennis"],
+  ["NCAA", undefined], // of basketball and of american football
+  ["Unknown Cup", undefined],
+])("the sport of the league %s is %s", (league, expected) => {
+  expect(findSportOfLeague(league)).toBe(expected);
+});

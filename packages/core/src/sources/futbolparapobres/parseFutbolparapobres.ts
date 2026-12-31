@@ -89,7 +89,7 @@ export const parseFutbolparapobres = (
 
     rawEvents.push({
       id,
-      sport: mapSport(node.attr("class"), league),
+      sport: mapSport([node.attr("class"), league]),
       title,
       ...(teams ? { teams } : {}),
       ...(league ? { league } : {}),

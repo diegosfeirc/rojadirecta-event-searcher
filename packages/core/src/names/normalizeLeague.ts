@@ -1,5 +1,9 @@
 import { leaguesBySport, type League } from "../dictionary/leagues.ts";
-import type { Sport, SportsEvent } from "../domain/SportsEvent.ts";
+import {
+  sportSchema,
+  type Sport,
+  type SportsEvent,
+} from "../domain/SportsEvent.ts";
 import { AliasIndex } from "./AliasIndex.ts";
 import { joinWords, readWords } from "./words.ts";
 
@@ -35,6 +39,17 @@ export const findLeague = (
   sport: Sport,
 ): League | undefined =>
   league ? indexes.get(sport)?.find(toKey(league, leagueCountry)) : undefined;
+
+/**
+ * The sport that has a league with that name. None when several do, like
+ * `NCAA`, because a guess could be wrong.
+ */
+export const findSportOfLeague = (league: string): Sport | undefined => {
+  const sports = sportSchema.options.filter((sport) =>
+    findLeague({ league }, sport),
+  );
+  return sports.length === 1 ? sports[0] : undefined;
+};
 
 /**
  * One name and country for each league, as people call it in Chile, so that a

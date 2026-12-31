@@ -82,7 +82,7 @@ export const parseTarjetarojatv = (
 
     rawEvents.push({
       id,
-      sport: mapSport(badgeTitle, league),
+      sport: mapSport([badgeTitle, league]),
       title,
       ...(teams ? { teams } : {}),
       ...(league ? { league } : {}),

@@ -106,7 +106,7 @@ const parsePpvJson = (
 
       rawEvents.push({
         id,
-        sport: mapSport(item.category_name, category.category, league),
+        sport: mapSport([item.category_name, category.category, league]),
         title,
         ...(teams ? { teams } : {}),
         ...(league ? { league } : {}),
@@ -182,7 +182,7 @@ const parseMatchCards = (
 
     rawEvents.push({
       id,
-      sport: mapSport(category, league),
+      sport: mapSport([category, league]),
       title,
       ...(teams ? { teams } : {}),
       ...(league ? { league } : {}),

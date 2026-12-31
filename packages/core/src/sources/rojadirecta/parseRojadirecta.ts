@@ -142,7 +142,7 @@ const parseFlyembedJson = (
     const league = match.league;
     rawEvents.push({
       id,
-      sport: mapSport(league),
+      sport: mapSport([league]),
       title,
       teams: [match.teamOne, match.teamTwo],
       ...(league ? { league } : {}),
@@ -228,7 +228,7 @@ const parseSchemaOrgEvents = (
 
     rawEvents.push({
       id,
-      sport: mapSport(sportEn, sportEs, league),
+      sport: mapSport([sportEn, sportEs, league]),
       title,
       ...(teams ? { teams } : {}),
       // Keep the site's exact league string (e.g. "Spain Primera Division") so
@@ -343,7 +343,7 @@ const readTrEventCard = (
   return {
     event: {
       id,
-      sport: mapSport(badgeTitle, league),
+      sport: mapSport([badgeTitle, league]),
       title,
       ...(teams ? { teams } : {}),
       ...(league ? { league } : {}),
