@@ -144,8 +144,7 @@ const limitWindow = (text: string): string =>
   );
 
 const hasOnlyAudio = (codecs: string | undefined): boolean =>
-  codecs !== undefined &&
-  codecs.split(",").every((codec) => AUDIO_CODEC.test(codec.trim()));
+  codecs?.split(",").every((codec) => AUDIO_CODEC.test(codec.trim())) ?? false;
 
 /** A list, so that a segment without a valid URL is left out. */
 const toSegment = (
@@ -166,7 +165,9 @@ const resolveUrl = (
 ): string | undefined => {
   if (!uri) return undefined;
   const url = URL.parse(uri, base);
-  return url && /^https?:$/.test(url.protocol) ? url.href : undefined;
+  return url !== null && ["http:", "https:"].includes(url.protocol)
+    ? url.href
+    : undefined;
 };
 
 /** The parsers give NaN or 0 for what a manifest leaves out or writes wrong. */
