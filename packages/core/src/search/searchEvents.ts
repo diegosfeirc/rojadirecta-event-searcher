@@ -55,7 +55,7 @@ const IGNORED_WORDS = new Set(["y", "and", "at"]);
 /** Shorter words are neither guessed nor searched across several words: `lens` is not `Pens`. */
 const MIN_LONG_WORD = 5;
 
-/** Several of these, like `la u`, start words of almost any event, so they must be a whole name. */
+/** Several of these, like `la u`, start words of almost any event, so together they must start one name. */
 const SHORT_WORD = /^\p{L}{1,2}$/u;
 
 const WORD_START_SCORE = 0.9;
@@ -74,9 +74,12 @@ const SEVERAL_NAMES = 0;
  *
  * The sides of `la u vs uc` are searched one by one, and an event needs them all.
  *
- * A word may be only the start of another one, unless every word of its side
- * has one or two letters. If no event has it at all it is probably a typo, and
- * then the words that look like it count.
+ * A word may be only the start of another one. If no event has it at all it is
+ * probably a typo, and then the words that look like it count.
+ *
+ * When every word of a side has one or two letters, they must start one name in
+ * that order, like `la se` in `La Serena`. So two short names need a `vs`
+ * between them: `la u uc` finds nothing.
  *
  * It needs the whole dictionary, so call it from the server and not from the browser.
  *
@@ -138,10 +141,14 @@ const readQuery = (query: string): string[][] => {
   return written.map(joinRepeated);
 };
 
-/** `colo colo` is one name: apart, both words would also fit `Colombia`. */
+/**
+ * `colo colo` is one name: apart, both words would also fit `Colombia`. Short
+ * words stay apart, because `la u u catolica` has two names.
+ */
 const joinRepeated = (words: readonly string[]) =>
   words.reduce<string[]>((joined, word, index) => {
-    if (word === words[index - 1]) joined.push(`${joined.pop() ?? ""}${word}`);
+    const isRepeated = word === words[index - 1] && !SHORT_WORD.test(word);
+    if (isRepeated) joined.push(`${joined.pop() ?? ""}${word}`);
     else joined.push(word);
     return joined;
   }, []);
@@ -200,7 +207,10 @@ const rankSide = (
     return { spread: WHOLE_NAME, score: terms.length };
   }
   if (terms.length > 1 && terms.every(({ word }) => SHORT_WORD.test(word))) {
-    return undefined;
+    const typed = terms.map(({ word }) => word).join(" ");
+    return [...names, title].some((name) => name.join(" ").startsWith(typed))
+      ? { spread: INSIDE_ONE_NAME, score: terms.length * WORD_START_SCORE }
+      : undefined;
   }
   const scoresIn = (name: Name) =>
     terms.map(({ word, scoreIn }) => scoreIn(word, name));

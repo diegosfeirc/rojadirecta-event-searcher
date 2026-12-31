@@ -120,6 +120,46 @@ describe("other names of teams and leagues", () => {
   });
 });
 
+describe("short words", () => {
+  const events = [
+    match("Colo Colo - La Serena"),
+    match("U. de Chile - Cobresal"),
+    match("Al Ahly - Zamalek"),
+    match("U. Catolica - U. de Concepcion"),
+    match("Lazio - Sassuolo"),
+  ];
+
+  // Without results in the middle, a search box would blink while someone types.
+  test.for<[string, string[]]>([
+    ["la s", ["Colo Colo - La Serena"]],
+    ["la se", ["Colo Colo - La Serena"]],
+    ["u de", ["U. de Chile - Cobresal", "U. Catolica - U. de Concepcion"]],
+    ["u de ch", ["U. de Chile - Cobresal"]],
+    ["al ah", ["Al Ahly - Zamalek"]],
+    ["la u", ["U. de Chile - Cobresal"]],
+    // The start of two words, but of no name.
+    ["se la", []],
+    // Without "vs" they would have to be one name.
+    ["la u uc", []],
+  ])("%s", ([query, expected]) => {
+    expect(search(events, query)).toEqual(expected);
+  });
+
+  test("can start a title without teams", () => {
+    expect(search([match("El Go Final")], "el go")).toEqual(["El Go Final"]);
+  });
+
+  test("words of three letters can be in several names", () => {
+    expect(search([match("New York - Cali")], "cal new")).toHaveLength(1);
+  });
+});
+
+test("only long words are joined when they are repeated", () => {
+  expect(
+    search([match("U. de Chile - U. Catolica")], "la u u catolica"),
+  ).toHaveLength(1);
+});
+
 describe("a query with two sides", () => {
   const events = [
     match("U. de Chile - Colo Colo"),
@@ -194,6 +234,11 @@ describe("typos", () => {
     expect(search([match("Leeds - Hull")], "leedz")).toEqual(["Leeds - Hull"]);
   });
 
+  test("a word exactly on the threshold counts", () => {
+    // 2 of its 8 letters are missing: 0.75.
+    expect(search([match("Albany - Syracuse")], "syrace")).toHaveLength(1);
+  });
+
   test("by default, two wrong letters of seven are too many", () => {
     expect(search([match("Chelsea - Hull")], "chalsia")).toEqual([]);
   });
@@ -243,6 +288,13 @@ describe("order", () => {
 
 describe("among all the real events", () => {
   const teamsOf = (query: string) => search(realEvents, query);
+
+  test.for(["la s", "la se", "u de", "u de ch", "al ah"])(
+    "%s finds something",
+    (query) => {
+      expect(teamsOf(query)).not.toEqual([]);
+    },
+  );
 
   test("lens finds only Lens", () => {
     expect(teamsOf("lens")).not.toHaveLength(0);
