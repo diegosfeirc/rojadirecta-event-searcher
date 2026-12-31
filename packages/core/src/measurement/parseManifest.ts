@@ -172,6 +172,4 @@ const resolveUrl = (
 
 /** The parsers give NaN or 0 for what a manifest leaves out or writes wrong. */
 const positive = (value: number | undefined): number | undefined =>
-  value !== undefined && Number.isFinite(value) && value > 0
-    ? value
-    : undefined;
+  Number.isSafeInteger(value) && Number(value) > 0 ? value : undefined;
