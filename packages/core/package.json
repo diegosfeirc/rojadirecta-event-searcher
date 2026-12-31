@@ -21,11 +21,15 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@types/m3u8-parser": "^7.2.6",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {
+    "m3u8-parser": "^7.2.1",
+    "mpd-parser": "^1.4.1",
+    "mux.js": "^6.3.0",
     "p-limit": "^7.3.3",
     "playwright": "catalog:",
     "zod": "^4.6.7"
