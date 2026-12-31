@@ -31,6 +31,26 @@ test.for<[string, Sport, string]>([
   ["Oakland A's", "baseball", "Athletics"],
   ["Alemania", "handball", "Germany"],
   ["Estados Unidos", "ice-hockey", "United States"],
+  ["Ath. Bilbao", "football", "Athletic Club"],
+  ["Arabia Saudí", "football", "Saudi Arabia"],
+  ["Kazajstán", "football", "Kazakhstan"],
+  ["Nueva Zelandia", "rugby", "New Zealand"],
+  // Easy to swap for one another.
+  ["Eslovaquia", "handball", "Slovakia"],
+  ["Eslovenia", "handball", "Slovenia"],
+  ["Suecia", "handball", "Sweden"],
+  ["Suiza", "handball", "Switzerland"],
+  ["Letonia", "handball", "Latvia"],
+  ["Lituania", "handball", "Lithuania"],
+  ["Islandia", "handball", "Iceland"],
+  ["Irlanda", "handball", "Republic of Ireland"],
+  ["Irlanda del Norte", "handball", "Northern Ireland"],
+  ["Líbano", "handball", "Lebanon"],
+  ["Libia", "handball", "Libya"],
+  ["Corea del Norte", "handball", "North Korea"],
+  ["Corea del Sur", "handball", "South Korea"],
+  ["República Dominicana", "handball", "Dominican Republic"],
+  ["Dominica", "handball", "Dominica"],
 ])("knows %s in %s", ([name, sport, expected]) => {
   expect(teamOf(name, sport)).toBe(expected);
 });

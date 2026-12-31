@@ -28,7 +28,12 @@ const englishTeams: TeamAliases = {
 /** The first division of Spain in 2026-27. `Racing`, `Atlético` and `Deportivo` alone are many clubs. */
 const spanishTeams: TeamAliases = {
   Alavés: ["Deportivo Alavés"],
-  "Athletic Club": ["Athletic", "Athletic Bilbao", "Athletic de Bilbao"],
+  "Athletic Club": [
+    "Athletic",
+    "Athletic Bilbao",
+    "Ath. Bilbao",
+    "Athletic de Bilbao",
+  ],
   "Atlético de Madrid": ["Atl. Madrid", "Atlético Madrid", "Atleti"],
   Barcelona: ["Barça"],
   "Celta de Vigo": ["Celta", "Celta Vigo", "RC Celta", "RC Celta de Vigo"],
