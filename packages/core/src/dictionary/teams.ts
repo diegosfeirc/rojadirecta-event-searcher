@@ -1,5 +1,6 @@
 import type { Sport } from "../domain/SportsEvent.ts";
 import { americanFootballTeams } from "./americanFootballTeams.ts";
+import { baseballTeams } from "./baseballTeams.ts";
 import { basketballTeams } from "./basketballTeams.ts";
 import { colleges } from "./colleges.ts";
 import { footballTeams } from "./footballTeams.ts";
@@ -23,4 +24,5 @@ export const teamsBySport: Readonly<
   basketball: [basketballTeams, colleges],
   "american-football": [americanFootballTeams, colleges],
   "ice-hockey": [iceHockeyTeams],
+  baseball: [baseballTeams],
 };
