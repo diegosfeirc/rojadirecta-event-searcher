@@ -13,8 +13,8 @@ import { isSameEvent, type SameEventRule } from "./isSameEvent.ts";
 import { mergeEvents } from "./mergeEvents.ts";
 import { withDeadline } from "./withDeadline.ts";
 
-const DEFAULT_CONCURRENCY = 4;
-const DEFAULT_TIMEOUT_MS = 30_000;
+export const DEFAULT_CONCURRENCY = 4;
+export const DEFAULT_TIMEOUT_MS = 30_000;
 
 export interface AggregatedSource {
   provider: SourceProvider;

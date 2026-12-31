@@ -40,10 +40,10 @@ This repository is a pnpm monorepo.
 Run them from the repository root:
 
 - `pnpm install` installs the dependencies of every workspace.
-- `pnpm --filter @event-searcher/core exec playwright install chromium` downloads the Chromium that Playwright drives. Run it once after `pnpm install`, and again whenever Playwright is upgraded. The scraper and `pnpm test` need it.
+- `pnpm --filter @event-searcher/core exec playwright install chromium` downloads the Chromium that Playwright drives. Run it once after `pnpm install`, and again whenever Playwright is upgraded. The scraper and `pnpm test` need it. It must be the full Chromium, which this command installs, and not only the headless shell (`--only-shell`): DNS over HTTPS does not work in the shell, and the tests and CI check it.
 - `pnpm build` builds core, the worker and the web app.
 - `pnpm dev` builds core, then runs the three workspaces in watch mode. The web app is served at http://localhost:3000.
-- `pnpm --filter @event-searcher/core scrape` runs the scraper once. It opens a visible browser window, plays the stream and ends when you close the tab. If something fails it prints one line and exits with code 1.
+- `pnpm --filter @event-searcher/core scrape "Albany - Syracuse"` runs the scraper once for that event (the quotes are optional). With the default configuration it opens a visible browser window, plays the stream and ends when you close the tab. It reads the [configuration](#configuration) first, and it exits with code 1 and a message, followed by a line per detail (the invalid variables, or the links that were tried), if something fails.
 - `pnpm lint` runs ESLint with type-aware rules and fails on any warning. It builds core and generates the web route types first, so it works on a fresh clone.
 - `pnpm typecheck` runs `tsc --noEmit` in every workspace, after the same preparation as `pnpm lint`.
 - `pnpm format` formats the whole repository with Prettier.
@@ -54,9 +54,17 @@ Run them from the repository root:
 
 To keep `git blame` useful after the formatting commit, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. GitHub applies that file on its own.
 
+### Configuration
+
+`scrape` reads its settings from environment variables. To change them, copy [.env.example](.env.example) to `.env` in the root of the repository: it lists every variable with its default and what it does. `.env` is ignored by git. A variable set in your shell wins over `.env`, even an empty one: it takes the default, not the value in `.env`. Node prints a notice that it did not find `.env` when you have none: it is harmless, and the defaults apply.
+
+If a value is not valid, `scrape` prints which variables to fix, never their values, and exits with code 1 before it opens the browser.
+
+`DOH_RESOLVER` makes Chromium resolve names over HTTPS, for when your provider blocks the site by DNS. It launches the full Chromium with a temporary profile that is removed when the browser closes, and the resolver you choose sees every name the browser looks up. It also opens one extra blank window, which closes when the command ends. If the resolver does not work, `scrape` reports that the site is unavailable. `SOURCES`, `SOURCE_TIMEOUT_MS` and `SOURCE_CONCURRENCY` are for the source aggregator and have no effect yet.
+
 ### Continuous integration and deploys
 
-The `CI` workflow runs on every pull request. Its single `verify` job runs lint, format check, typecheck, tests and build. Merging to `development` or `main` runs `verify` again and then deploys to Vercel. The branches, the environments, the rulesets and the rollback are in [docs/workflow.md](docs/workflow.md).
+The `CI` workflow runs on every pull request. Its single `verify` job runs lint, format check, typecheck, tests and build. It installs the full Chromium (DNS over HTTPS needs it, the headless shell is not enough). Merging to `development` or `main` runs `verify` again and then deploys to Vercel. The branches, the environments, the rulesets and the rollback are in [docs/workflow.md](docs/workflow.md).
 
 ### Layout
 
@@ -64,6 +72,7 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
 
 - `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model, the source aggregator, the stream ranking, the event search and the times of Chile, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
   - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the API of everything that needs no browser, and the `scrape` command, which are the entry points.
+  - `src/config.ts`: the zod schema of the environment variables and `loadConfig`, which turns them into a typed `Config`. Only the entry points call it: everything else receives plain parameters.
   - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
   - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.

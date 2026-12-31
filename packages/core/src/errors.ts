@@ -9,6 +9,23 @@ export class ScraperError extends Error {
   override name = "ScraperError";
 }
 
+/**
+ * The environment does not hold a valid configuration. It lists the problems,
+ * one per variable, and never the values: some will be secrets.
+ */
+export class ConfigError extends ScraperError {
+  override name = "ConfigError";
+  readonly problems: readonly string[];
+
+  constructor(problems: readonly string[], options?: ErrorOptions) {
+    super(
+      "The configuration is not valid. Check .env against .env.example.",
+      options,
+    );
+    this.problems = problems;
+  }
+}
+
 export class BrowserLaunchError extends ScraperError {
   override name = "BrowserLaunchError";
 }

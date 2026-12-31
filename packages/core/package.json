@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "scrape": "node src/cli/scrape.ts",
+    "scrape": "node --env-file-if-exists=../../.env src/cli/scrape.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
