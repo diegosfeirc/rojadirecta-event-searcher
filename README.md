@@ -70,21 +70,22 @@ The `CI` workflow runs on every pull request. Its single `verify` job runs lint,
 
 Each workspace keeps its tests in a `test/` folder that mirrors its sources, never next to them.
 
-- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through two entries: `@event-searcher/core/browser` (the scraper, which loads Playwright) and `@event-searcher/core` (the domain model, the source aggregator, the stream ranking, the event search and the times of Chile, which do not). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
-  - `src/browser.ts`, `src/index.ts` and `src/cli/`: the scraper API, the API of everything that needs no browser, and the `scrape` command, which are the entry points.
+- `packages/core`: the scraper (`@event-searcher/core`). It is compiled to `dist/` and consumed through three entries: `@event-searcher/core/browser` (the scraper, which loads Playwright), `@event-searcher/core/providers` (the adapter of each site, which loads the HTML parser) and `@event-searcher/core` (the domain model, the source aggregator, the stream ranking, the event search and the times of Chile, which load neither). Its sources are grouped by domain, and a file imports only from the layers below it (ESLint enforces it):
+  - `src/browser.ts`, `src/index.ts`, `src/providers.ts` and `src/cli/`: the scraper API, the API of everything that needs no browser, the providers of the sites, and the `scrape` command, which are the entry points.
   - `src/config.ts`: the zod schema of the environment variables and `loadConfig`, which turns them into a typed `Config`. Only the entry points call it: everything else receives plain parameters.
   - `src/watchEvent.ts`: searches an event and plays its stream until the tab is closed.
   - `src/searchAndFindVideo.ts`: searches an event and finds a video of its streams.
-  - `src/sources/rojadirecta/`: everything that knows the Rojadirecta website.
+  - `src/sources/`: a folder for each website, with everything that knows its layout. `batmanstream` and `futbolparatodostv` always report that their site is unavailable, because it had no readable schedule on 2026-12-31.
+  - `src/scraping/`: what the sources share. `ScheduleProvider` tries the URLs of a site, each with a time limit, and `ScheduleBuilder` turns its rows into events with ids that last, joins the repeated ones and tells an empty day from a page that nobody can read. The rest reads encodings, times, sports and languages.
   - `src/aggregator/`: asks several sources at once, each with a time limit, merges the events that are the same match and reports how each source did. It knows no website: it receives the providers.
   - `src/search/`: finds events by any name of their teams or league, and forgives typos. It loads the whole dictionary, so call it from the server.
   - `src/ranking/`: scores a stream from 0 to 1 and sorts the streams of an event from the best to the worst. The score is the weighted average of quality, language, latency, ads and the stability of the source, with quality first by default. Data that is not known scores in the middle, so it beats bad data and loses to good data, except an unknown language, which scores half of the last preferred one and so loses to every language of the list. Weights and preferred languages come from `scoringPreferencesSchema`.
   - `src/streams/`: tries the links of an event until one shows a video.
   - `src/playback/`: plays the video and follows the tab until the user closes it.
   - `src/chromium/`: launching Chromium and opening tabs.
-  - `src/names/`: reads the names of teams and leagues, and tells which ones are the same.
+  - `src/names/`: reads the names of teams and leagues, and tells which ones, and which events, are the same.
   - `src/dictionary/`: the other names of teams and leagues. It is only data (see below).
-  - `src/time/`: turns the local time of a site into an instant, and an instant into the day and time of Chile.
+  - `src/time/`: turns the local time of a site into an instant, and an instant into the day and time of Chile, and limits how long a task can take.
   - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder of core, and a test checks that the root entry never loads Playwright.
   - `src/errors.ts`: the typed errors.
   - `test/`: the tests, with the fake site, the page builders and the `FakeProvider` they share in `test/support/`.
