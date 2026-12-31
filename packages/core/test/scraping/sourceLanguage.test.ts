@@ -8,13 +8,15 @@ test.each([
   ["cr", "hr"],
   [" ES ", "es"],
   ["en", "en"],
+  ["en-ca", "en"],
+  ["pt_BR", "pt"],
 ])("normalizes %j to %j", (raw, expected) => {
   const result = normalizeLanguage(raw);
   expect(result).toBe(expected);
   expect(languageSchema.safeParse(result).success).toBe(true);
 });
 
-test.each([undefined, "", "  ", "eng", "xx1", "123"])(
+test.each([undefined, "", "  ", "eng", "xx1", "123", "hd", "xx"])(
   "omits invalid language code %j",
   (raw) => {
     expect(normalizeLanguage(raw)).toBeUndefined();

@@ -17,12 +17,23 @@ const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
 
 const ISO_639_1 = /^[a-z]{2}$/;
 
-/** Translates known non-ISO codes to ISO 639-1, or returns `undefined` if invalid. */
+/** `fallback: "none"` gives nothing for a code that is no language, like `hd`. */
+const languageNames = new Intl.DisplayNames("en", {
+  type: "language",
+  fallback: "none",
+});
+
+/**
+ * Translates known non-ISO codes to ISO 639-1, or returns `undefined` if
+ * invalid. The region is dropped: `en-ca` is `en`.
+ */
 export const normalizeLanguage = (
   raw: string | undefined,
 ): string | undefined => {
   if (!raw) return undefined;
-  const cleaned = raw.trim().toLowerCase();
-  const mapped = LANGUAGE_ALIASES[cleaned] ?? cleaned;
-  return ISO_639_1.test(mapped) ? mapped : undefined;
+  const [code = ""] = raw.trim().toLowerCase().split(/[-_]/);
+  const mapped = LANGUAGE_ALIASES[code] ?? code;
+  return ISO_639_1.test(mapped) && languageNames.of(mapped)
+    ? mapped
+    : undefined;
 };
