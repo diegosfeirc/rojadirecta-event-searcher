@@ -8,9 +8,10 @@ export interface League {
   /**
    * What the sources write, when it can only mean this league: never a name
    * that several countries use, like `Primera Division` or `Championship`. The
-   * bare name is here too when it is that clear, like `LaLiga`. A cup or a phase
-   * inside a league is an alias of it, because two different leagues are never
-   * the same match.
+   * bare name is here too when it is that clear, like `LaLiga`, or when in Chile
+   * it means only one of them, like `Champions League`. A cup or a phase inside
+   * a league is an alias of it, because two different leagues are never the same
+   * match.
    */
   aliases: readonly string[];
   /** For women, even when a source does not write it. */
