@@ -1,113 +1,87 @@
-import { load } from "cheerio";
-import { createEventId, type SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
-import { decodeHtml } from "../../scraping/decodeHtml.ts";
+import { z } from "zod";
 import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
+import { readJson } from "../../scraping/readJson.ts";
+import { ScheduleBuilder } from "../../scraping/ScheduleBuilder.ts";
 import {
-  buildExternalId,
-  deduplicateSchedule,
-  inferYear,
-  resolveHttpUrl,
-  splitTeams,
+  readSourceTime,
   type ParsedSchedule,
 } from "../../scraping/sourceEvents.ts";
-import { normalizeLanguage } from "../../scraping/sourceLanguage.ts";
 import { mapSport } from "../../scraping/sourceSport.ts";
-import { parseSourceTime } from "../../time/parseSourceTime.ts";
 
 export const TARJETAROJATV_SOURCE_ID = "tarjetarojatv";
-/** On 2026-12-31, `tarjetarojatv.bid` rendered times in the browser's local zone (America/Santiago). */
-export const TARJETAROJATV_TIME_ZONE = "America/Santiago";
 
-export type ParsedTarjetarojatvPage = ParsedSchedule;
+/** The file that the `app.js` of the site reads, next to the page. */
+export const SCHEDULE_FILE = "agendarojatx.json";
 
-/** Parses `tarjetarojatv.bid` server-rendered `article.tr-event-card` HTML. */
+const matchSchema = z.object({
+  id: z.union([z.string(), z.number()]).transform(String),
+  attributes: z.object({
+    /** Without it, or when it is blank, the other id is used. */
+    match_id: z.string().trim().min(1).optional().catch(undefined),
+    /** Like `USA NBA:  Atlanta Hawks vs Milwaukee Bucks`. */
+    diary_description: z.string(),
+    home_team: z.string().trim(),
+    away_team: z.string().trim(),
+    /** UTC, like `2026-12-31 19:00:00`: the site adds the `Z` itself. */
+    watch_time: z.string().trim(),
+    embeds: z.object({
+      data: z.array(
+        z.object({
+          idioma: z.string().optional(),
+          attributes: z.object({ embed_iframe: z.string() }),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** The matches are checked one by one, so that an invalid one does not hide the others. */
+const payloadSchema = z.object({ data: z.array(z.unknown()) });
+
+/** Parses the schedule file of `tarjetarojatv.bid`. Returns `undefined` for a web page. */
 export const parseTarjetarojatv = (
   response: PageResponse,
-  {
-    timeZone = TARJETAROJATV_TIME_ZONE,
-    referenceDate = new Date(),
-  }: { timeZone?: string; referenceDate?: Date } = {},
-): ParsedTarjetarojatvPage => {
-  const $ = load(decodeHtml(response.body));
-  const rawEvents: SportsEvent[] = [];
-  const streamsByEventId = new Map<string, Stream[]>();
-
-  $("article.tr-event-card").each((_, el) => {
-    const card = $(el);
-    const home = card.find(".team-t1").first().text().trim();
-    const away = card.find(".team-t2").first().text().trim();
-    const title =
-      home && away
-        ? `${home} - ${away}`
-        : card
-            .find(".tr-match-title")
-            .first()
-            .text()
-            .replace(/\s+/g, " ")
-            .trim();
-    const timeText = card.find(".tr-event-time").first().text().trim();
-    const tzLabel = card.find(".tr-event-tz-label").first().text().trim();
-    const dateMatch = /(\d{1,2})\/(\d{1,2})/.exec(tzLabel);
-    if (!title || !/^\d{1,2}:\d{2}$/.test(timeText) || !dateMatch) return;
-
-    const day = Number(dateMatch[1]);
-    const month = Number(dateMatch[2]);
-    const year = inferYear(month, day, referenceDate);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const local = `${String(year)}-${pad(month)}-${pad(day)}T${timeText.padStart(5, "0")}`;
-
-    let startsAt: Date;
-    try {
-      startsAt = parseSourceTime(local, timeZone);
-    } catch {
-      return;
-    }
-
-    const badgeTitle = card.find(".tr-competition-badge").first().attr("title");
-    const leagueRaw = card
-      .find(".tr-league-name")
-      .first()
-      .text()
-      .replace(/\s*\(\d+\s*-\s*\d+\)\s*$/, "")
-      .trim();
-    const league = leagueRaw || undefined;
-    const teams: [string, string] | undefined =
-      home && away ? [home, away] : splitTeams(title);
-    const externalId = buildExternalId(title, startsAt);
-    const id = createEventId({
-      sourceId: TARJETAROJATV_SOURCE_ID,
-      externalId,
-    });
-
-    rawEvents.push({
-      id,
-      sport: mapSport([badgeTitle, league]),
-      title,
-      ...(teams ? { teams } : {}),
-      ...(league ? { league } : {}),
-      startsAt,
-      sources: [{ sourceId: TARJETAROJATV_SOURCE_ID, externalId }],
-    });
-
-    const streams: Stream[] = [];
-    const seen = new Set<string>();
-    card.find("a.channel-stream-link[href]").each((__, link) => {
-      const url = resolveHttpUrl($(link).attr("href"), response.url);
-      if (!url || seen.has(url)) return;
-      seen.add(url);
-      const language = normalizeLanguage(
-        $(link).find(".channel-badge-quality").first().text(),
-      );
-      streams.push({
-        url,
-        sourceId: TARJETAROJATV_SOURCE_ID,
-        type: "iframe",
-        ...(language ? { language } : {}),
-      });
-    });
-    if (streams.length > 0) streamsByEventId.set(id, streams);
+): ParsedSchedule | undefined => {
+  const json = readJson(response);
+  if (json === undefined) return undefined;
+  const payload = payloadSchema.parse(json);
+  const builder = new ScheduleBuilder({
+    sourceId: TARJETAROJATV_SOURCE_ID,
+    baseUrl: response.url,
   });
 
-  return deduplicateSchedule(rawEvents, streamsByEventId);
+  for (const candidate of payload.data) {
+    const { data: match } = matchSchema.safeParse(candidate);
+    if (!match) {
+      builder.addUnreadable();
+      continue;
+    }
+    const {
+      match_id,
+      diary_description,
+      home_team,
+      away_team,
+      watch_time,
+      embeds,
+    } = match.attributes;
+    const [, league, name = diary_description] =
+      /^([^:]+):(.*)$/.exec(diary_description) ?? [];
+    const teams: [string, string] | undefined =
+      home_team && away_team ? [home_team, away_team] : undefined;
+
+    builder.add({
+      externalId: match_id ?? match.id,
+      title: teams?.join(" - ") ?? name,
+      teams,
+      // Football is the main sport of the site, and the only one it does not name.
+      sport: mapSport([league], "football"),
+      league,
+      startsAt: readSourceTime(watch_time.replace(" ", "T"), "UTC"),
+      links: embeds.data.map(({ idioma, attributes }) => ({
+        url: attributes.embed_iframe,
+        language: idioma,
+      })),
+    });
+  }
+  return builder.build();
 };

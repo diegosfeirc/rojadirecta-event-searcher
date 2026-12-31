@@ -1,0 +1,260 @@
+{
+  "data": [
+    {
+      "id": 595,
+      "attributes": {
+        "diary_hour": "19:00",
+        "diary_description": "NHL Hockey:  Columbus Blue Jackets vs Washington Capitals",
+        "enlace": "columbus-blue-jackets-vs-washington-capitals",
+        "date_diary": "2026-12-31",
+        "score": "3 - 8",
+        "match_id": "IkJDKi9b",
+        "home_team": "Columbus Blue Jackets",
+        "away_team": "Washington Capitals",
+        "watch_time": "2026-12-31 19:00:00",
+        "status": "En juego",
+        "slug": "columbus-blue-jackets-vs-washington-capitals",
+        "home_logo": "https://static.flashscore.com/res/image/data/xSgLK2CN-r7B7vgcl.png",
+        "away_logo": "https://static.flashscore.com/res/image/data/dIknNK96-CrRgOfUf.png",
+        "channels": {
+          "data": []
+        },
+        "embeds": {
+          "data": [
+            {
+              "id": 1364,
+              "idioma": "en",
+              "attributes": {
+                "embed_name": "NHL 1",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9uaGwtMS5waHA="
+              }
+            },
+            {
+              "id": 1365,
+              "idioma": "es",
+              "attributes": {
+                "embed_name": "NHL 2",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9uaGwtMi5waHA="
+              }
+            }
+          ]
+        },
+        "country": {
+          "data": {
+            "id": 595,
+            "attributes": {
+              "name": "NHL Hockey",
+              "createdAt": "2026-12-31T14:00:02.037Z",
+              "updatedAt": "2024-08-15T19:18:48.458Z",
+              "publishedAt": "2026-12-31T14:00:03.379Z",
+              "image": {
+                "data": {
+                  "id": 595,
+                  "attributes": {
+                    "img": "106",
+                    "provider": "local",
+                    "provider_metadata": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 467,
+      "attributes": {
+        "diary_hour": "21:00",
+        "diary_description": "USA NBA:  Denver Nuggets vs Minnesota Timberwolves",
+        "enlace": "denver-nuggets-vs-minnesota-timberwolves",
+        "date_diary": "2026-12-31",
+        "score": "103 - 114",
+        "match_id": "4Oz1RCMi",
+        "home_team": "Minnesota Timberwolves",
+        "away_team": "Denver Nuggets",
+        "watch_time": "2026-12-31 21:00:00",
+        "status": "En juego",
+        "slug": "minnesota-timberwolves-vs-denver-nuggets",
+        "home_logo": "https://static.flashscore.com/res/image/data/bNkuOd86-SOpXzs4D.png",
+        "away_logo": "https://static.flashscore.com/res/image/data/rT4Lu9CN-vXFf6tnR.png",
+        "channels": {
+          "data": []
+        },
+        "embeds": {
+          "data": [
+            {
+              "id": 1121,
+              "idioma": "en",
+              "attributes": {
+                "embed_name": "NBA 9",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9uYmEtOS5waHA="
+              }
+            },
+            {
+              "id": 1122,
+              "idioma": "en",
+              "attributes": {
+                "embed_name": "NBA 10",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9uYmEtMTAucGhw"
+              }
+            }
+          ]
+        },
+        "country": {
+          "data": {
+            "id": 467,
+            "attributes": {
+              "name": "USA NBA",
+              "createdAt": "2026-12-31T16:00:02.037Z",
+              "updatedAt": "2024-08-15T19:18:48.458Z",
+              "publishedAt": "2026-12-31T16:00:03.379Z",
+              "image": {
+                "data": {
+                  "id": 467,
+                  "attributes": {
+                    "img": "65",
+                    "provider": "local",
+                    "provider_metadata": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 782,
+      "attributes": {
+        "diary_hour": "01:15",
+        "diary_description": "USA NFL:  Baltimore Ravens vs Cincinnati Bengals",
+        "enlace": "baltimore-ravens-vs-cincinnati-bengals",
+        "date_diary": "2027-01-01",
+        "score": "",
+        "match_id": "0hTd1Xa4",
+        "home_team": "Cincinnati Bengals",
+        "away_team": "Baltimore Ravens",
+        "watch_time": "2027-01-01 01:15:00",
+        "status": "Programado",
+        "slug": "cincinnati-bengals-vs-baltimore-ravens",
+        "home_logo": "https://static.flashscore.com/res/image/data/tURqKGne-IqzC8wpd.png",
+        "away_logo": "https://static.flashscore.com/res/image/data/lfJ3wBBN-40MWbKRi.png",
+        "channels": {
+          "data": []
+        },
+        "embeds": {
+          "data": [
+            {
+              "id": 1627,
+              "idioma": "en",
+              "attributes": {
+                "embed_name": "Canal 795",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9jYW5hbC03OTUucGhw"
+              }
+            },
+            {
+              "id": 1628,
+              "idioma": "es",
+              "attributes": {
+                "embed_name": "Canal 796",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9jYW5hbC03OTYucGhw"
+              }
+            },
+            {
+              "id": 27104,
+              "idioma": "en",
+              "attributes": {
+                "embed_name": "Canal 1001",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9jYW5hbC0xMDAxLnBocA=="
+              }
+            },
+            {
+              "id": 27105,
+              "idioma": "en",
+              "attributes": {
+                "embed_name": "Canal 1000",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9jYW5hbC0xMDAwLnBocA=="
+              }
+            }
+          ]
+        },
+        "country": {
+          "data": {
+            "id": 782,
+            "attributes": {
+              "name": "USA NFL",
+              "createdAt": "2026-12-31T20:15:02.037Z",
+              "updatedAt": "2024-08-15T19:18:48.458Z",
+              "publishedAt": "2026-12-31T20:15:03.379Z",
+              "image": {
+                "data": {
+                  "id": 782,
+                  "attributes": {
+                    "img": "66",
+                    "provider": "local",
+                    "provider_metadata": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 549,
+      "attributes": {
+        "diary_hour": "04:00",
+        "diary_description": "Australia A-League:  Adelaide vs Auckland FC",
+        "enlace": "adelaide-vs-auckland-fc",
+        "date_diary": "2027-01-01",
+        "score": "",
+        "match_id": "4Ygb8XE5",
+        "home_team": "Auckland FC",
+        "away_team": "Adelaide United",
+        "watch_time": "2027-01-01 04:00:00",
+        "status": "Programado",
+        "slug": "auckland-fc-vs-adelaide-united",
+        "home_logo": "https://static.flashscore.com/res/image/data/KWtMM7le-IcqyeKct.png",
+        "away_logo": "https://static.flashscore.com/res/image/data/OGi3F1Rq-CfLKjykO.png",
+        "channels": {
+          "data": []
+        },
+        "embeds": {
+          "data": [
+            {
+              "id": 1255,
+              "idioma": "es",
+              "attributes": {
+                "embed_name": "Canal 540",
+                "embed_iframe": "/embed/eventos.html?r=aHR0cHM6Ly9mb290dW5kZXIub25saW5lL3R2dG9kby9jYW5hbC01NDAucGhw"
+              }
+            }
+          ]
+        },
+        "country": {
+          "data": {
+            "id": 549,
+            "attributes": {
+              "name": "Australia A-League",
+              "createdAt": "2026-12-31T23:00:02.037Z",
+              "updatedAt": "2024-08-15T19:18:48.458Z",
+              "publishedAt": "2026-12-31T23:00:03.379Z",
+              "image": {
+                "data": {
+                  "id": 549,
+                  "attributes": {
+                    "img": "6",
+                    "provider": "local",
+                    "provider_metadata": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,89 +1,41 @@
-import type {
-  RequestOptions,
-  SourceProvider,
-  TimeRange,
-} from "../../domain/SourceProvider.ts";
-import type { SportsEvent } from "../../domain/SportsEvent.ts";
-import type { Stream } from "../../domain/Stream.ts";
 import { SourceUnavailableError } from "../../errors.ts";
+import type { PageResponse } from "../../scraping/fetchWithFallback.ts";
 import {
-  fetchPage,
-  readFirstWorkingUrl,
-  type PageFetcher,
-} from "../../scraping/fetchWithFallback.ts";
-import {
-  filterEventsInRange,
-  selectStreamsForEvent,
-} from "../../scraping/sourceEvents.ts";
+  ScheduleProvider,
+  type ReadContext,
+} from "../../scraping/ScheduleProvider.ts";
+import type { ParsedSchedule } from "../../scraping/sourceEvents.ts";
 import {
   parseTarjetarojatv,
+  SCHEDULE_FILE,
   TARJETAROJATV_SOURCE_ID,
-  type ParsedTarjetarojatvPage,
 } from "./parseTarjetarojatv.ts";
 
-export interface TarjetarojatvProviderOptions {
-  urls: readonly string[];
-  fetcher?: PageFetcher;
-  timeZone?: string;
-  referenceDate?: Date;
-}
-
-/** `SourceProvider` adapter for `tarjetarojatv.bid`. */
-export class TarjetarojatvProvider implements SourceProvider {
+/**
+ * `SourceProvider` adapter for `tarjetarojatv.bid`. The server sends the page
+ * without events: its `app.js` draws them from a JSON file next to it. A
+ * configured URL can be the page or that file.
+ */
+export class TarjetarojatvProvider extends ScheduleProvider {
   readonly id = TARJETAROJATV_SOURCE_ID;
-  private readonly urls: readonly string[];
-  private readonly fetcher: PageFetcher;
-  private readonly timeZone: string | undefined;
-  private readonly referenceDate: Date | undefined;
+  protected readonly name = "TarjetaRojaTV";
 
-  constructor({
-    urls,
-    fetcher = fetchPage,
-    timeZone,
-    referenceDate,
-  }: TarjetarojatvProviderOptions) {
-    this.urls = [...urls];
-    this.fetcher = fetcher;
-    this.timeZone = timeZone;
-    this.referenceDate = referenceDate;
-  }
+  protected async readSchedule(
+    response: PageResponse,
+    { fetchNext }: ReadContext,
+  ): Promise<ParsedSchedule> {
+    const direct = parseTarjetarojatv(response);
+    if (direct) return direct;
 
-  async listEvents(
-    range: TimeRange,
-    options: RequestOptions = {},
-  ): Promise<SportsEvent[]> {
-    const { events } = await this.loadSchedule(options.signal);
-    return filterEventsInRange(events, range);
-  }
-
-  async getStreams(
-    event: SportsEvent,
-    options: RequestOptions = {},
-  ): Promise<Stream[]> {
-    if (!event.sources.some((ref) => ref.sourceId === this.id)) return [];
-    const { streamsByEventId } = await this.loadSchedule(options.signal);
-    return selectStreamsForEvent(event, this.id, streamsByEventId);
-  }
-
-  private loadSchedule(signal?: AbortSignal): Promise<ParsedTarjetarojatvPage> {
-    return readFirstWorkingUrl(
-      "TarjetaRojaTV",
-      this.urls,
-      (response) => {
-        const parsed = parseTarjetarojatv(response, {
-          timeZone: this.timeZone,
-          referenceDate: this.referenceDate,
-        });
-        if (parsed.events.length === 0) {
-          throw new SourceUnavailableError(
-            response.url,
-            "the page lists no event cards",
-            { sourceName: "TarjetaRojaTV" },
-          );
-        }
-        return parsed;
-      },
-      { fetcher: this.fetcher, signal },
-    );
+    const scheduleUrl = new URL(SCHEDULE_FILE, response.url).href;
+    const parsed = parseTarjetarojatv(await fetchNext(scheduleUrl));
+    if (!parsed) {
+      throw new SourceUnavailableError(
+        scheduleUrl,
+        "the schedule file is not JSON",
+        { sourceName: this.name },
+      );
+    }
+    return parsed;
   }
 }
