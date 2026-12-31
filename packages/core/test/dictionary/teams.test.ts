@@ -16,8 +16,6 @@ import { joinWords } from "../../src/names/words.ts";
 const SHARED_NAMES = [
   // The clubs of Liverpool and Viña del Mar.
   "football: Everton",
-  // The college and the country.
-  "basketball: Georgia",
 ];
 
 /** What every spelling of a name has in common. */

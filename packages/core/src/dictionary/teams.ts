@@ -18,15 +18,20 @@ import { iceHockeyTeams } from "./iceHockeyTeams.ts";
 export type TeamAliases = Readonly<Record<string, readonly string[]>>;
 
 /**
- * Each sport apart, because `Panthers` or `Jets` are different teams in each
- * one. American football has no countries, so `Georgia` is a college there. In
- * basketball it can be both, and then nobody knows which one it is.
+ * Basketball has a college called `Georgia` too. If the name meant both it would
+ * count as unknown, and then it looks like `Georgia Tech`. The country has no
+ * other name, so without it nothing is lost.
  */
+const countriesOfBasketball: TeamAliases = Object.fromEntries(
+  Object.entries(countries).filter(([name]) => name !== "Georgia"),
+);
+
+/** Each sport apart, because `Panthers` or `Jets` are different teams in each one. */
 export const teamsBySport: Readonly<
   Partial<Record<Sport, readonly TeamAliases[]>>
 > = {
   football: [footballTeams, countries],
-  basketball: [basketballTeams, colleges, countries],
+  basketball: [basketballTeams, colleges, countriesOfBasketball],
   "american-football": [americanFootballTeams, colleges],
   "ice-hockey": [iceHockeyTeams, countries],
   baseball: [baseballTeams, countries],

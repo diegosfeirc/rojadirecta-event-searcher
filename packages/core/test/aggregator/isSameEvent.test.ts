@@ -298,6 +298,9 @@ test.for<[Sport, Listing, Listing]>([
     ["Penn St. - Kentucky", "NCAA"],
     ["Penn State Nittany Lions - Kentucky Wildcats", "College Football"],
   ],
+  ["basketball", ["Georgia - Duke"], ["Georgia Bulldogs - Duke Blue Devils"]],
+  // The country, which basketball only knows as the college.
+  ["basketball", ["Georgia - Spain"], ["Georgia - España"]],
   // Both names differ, so neither would be certain without the dictionary.
   ["football", ["Man City - Man Utd"], ["Manchester City - Manchester United"]],
   [
@@ -335,6 +338,8 @@ test.for<[Sport, Listing, Listing]>([
   ["american-football", ["Texas - Georgia"], ["Texas Tech - Georgia"]],
   ["basketball", ["Miss. State - Duke"], ["Missouri State - Duke"]],
   ["basketball", ["Miami - Duke"], ["Miami (OH) - Duke"]],
+  ["basketball", ["Georgia - Duke"], ["Georgia Tech - Duke"]],
+  ["basketball", ["Georgia - Duke"], ["Georgia State - Duke"]],
   ["basketball", ["USC - Duke"], ["South Carolina - Duke"]],
   ["american-football", ["Texas - Duke"], ["Texas A&M - Duke"]],
   ["american-football", ["Texas - Duke"], ["Texas State - Duke"]],

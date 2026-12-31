@@ -77,10 +77,6 @@ test.for<[Sport, string[]]>([
 test("does not choose between the teams that share a name", () => {
   expect(teamOf("Everton", "football")).toBeUndefined();
   expect(teamOf("Everton de Viña", "football")).toBe("Everton de Viña del Mar");
-  expect(teamOf("Georgia", "basketball")).toBeUndefined();
-  // There are no countries in American football, and no colleges in football.
-  expect(teamOf("Georgia", "american-football")).toBe("Georgia");
-  expect(teamOf("Georgia", "football")).toBe("Georgia");
 });
 
 describe("reserve teams", () => {
