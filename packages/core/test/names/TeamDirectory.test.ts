@@ -61,6 +61,19 @@ test("does not choose when an alias means two teams of a sport", () => {
   expect(directory.find("Georgia", "football").team?.name).toBe("Georgia");
 });
 
+// A wrong alias can hide a match, so these stay out of the dictionary.
+test.for<[Sport, string[]]>([
+  // Several clubs have these names, or their sources shorten them like this.
+  ["football", ["Racing", "Atlético", "Deportivo", "San Luis", "Santa Cruz"]],
+  ["football", ["Rangers", "Wanderers", "Recoleta", "Dep. Recoleta"]],
+  ["football", ["Atlanta", "Miami", "San Jose", "Vancouver", "Vancouver FC"]],
+  // A club of Spain, and not the country Grenada. Two countries.
+  ["football", ["Granada", "Corea"]],
+  ["basketball", ["Loyola", "SDSU", "USF", "Seattle", "Wildcats"]],
+])("knows no team in %s called %s", ([sport, names]) => {
+  for (const name of names) expect(teamOf(name, sport)).toBeUndefined();
+});
+
 test("does not choose between the teams that share a name", () => {
   expect(teamOf("Everton", "football")).toBeUndefined();
   expect(teamOf("Everton de Viña", "football")).toBe("Everton de Viña del Mar");

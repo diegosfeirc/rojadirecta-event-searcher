@@ -2,7 +2,7 @@ import type { TeamAliases } from "./teams.ts";
 
 /**
  * The MLS in 2027. A city is an alias only when it means no other club of
- * football: `Atlanta`, `Miami` and `San Jose` do, and `Portland` or `Seattle`
+ * football: `Atlanta`, `Miami`, `San Jose` and `Vancouver` do, and `Portland` or `Seattle`
  * also have a women's club with another name.
  */
 export const mlsTeams: TeamAliases = {
@@ -40,5 +40,5 @@ export const mlsTeams: TeamAliases = {
   "Sporting Kansas City": ["Sporting KC"],
   "St. Louis City": [],
   "Toronto FC": [],
-  "Vancouver Whitecaps": ["Vancouver", "Whitecaps"],
+  "Vancouver Whitecaps": ["Whitecaps"],
 };
