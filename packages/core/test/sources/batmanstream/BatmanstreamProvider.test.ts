@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { SourceUnavailableError } from "../../../src/errors.ts";
 import type { PageFetcher } from "../../../src/scraping/fetchWithFallback.ts";
 import { BatmanstreamProvider } from "../../../src/sources/batmanstream/BatmanstreamProvider.ts";
+import { buildEvent } from "../../support/domainFixtures.ts";
 
 const readFixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
@@ -18,13 +19,11 @@ test("rejects with SourceUnavailableError when the embedded widget reports it is
       return Promise.resolve({
         url,
         body: readFixture("batmanstream.html"),
-        contentType: "text/html",
       });
     }
     return Promise.resolve({
       url,
       body: readFixture("widget-clone.html"),
-      contentType: "text/html",
     });
   });
   const provider = new BatmanstreamProvider({
@@ -38,4 +37,14 @@ test("rejects with SourceUnavailableError when the embedded widget reports it is
   await expect(provider.listEvents(WIDE_RANGE)).rejects.toBeInstanceOf(
     SourceUnavailableError,
   );
+});
+
+test("rejects with the reason of an aborted signal, even for an event of another source", async () => {
+  const reason = new Error("cancelled");
+  const provider = new BatmanstreamProvider({ urls: [], fetcher: vi.fn() });
+
+  await expect(
+    provider.getStreams(buildEvent(), { signal: AbortSignal.abort(reason) }),
+  ).rejects.toBe(reason);
+  await expect(provider.getStreams(buildEvent())).resolves.toEqual([]);
 });

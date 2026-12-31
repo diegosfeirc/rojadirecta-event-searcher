@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { SourceUnavailableError } from "../../../src/errors.ts";
 import type { PageFetcher } from "../../../src/scraping/fetchWithFallback.ts";
 import { FutbolparatodostvProvider } from "../../../src/sources/futbolparatodostv/FutbolparatodostvProvider.ts";
+import { buildEvent } from "../../support/domainFixtures.ts";
 
 const WIDE_RANGE = {
   from: new Date("2026-01-01T00:00:00Z"),
@@ -25,4 +26,17 @@ test("tries all configured URLs and rejects with SourceUnavailableError", async 
     SourceUnavailableError,
   );
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+test("rejects with the reason of an aborted signal, even for an event of another source", async () => {
+  const reason = new Error("cancelled");
+  const provider = new FutbolparatodostvProvider({
+    urls: [],
+    fetcher: vi.fn(),
+  });
+
+  await expect(
+    provider.getStreams(buildEvent(), { signal: AbortSignal.abort(reason) }),
+  ).rejects.toBe(reason);
+  await expect(provider.getStreams(buildEvent())).resolves.toEqual([]);
 });

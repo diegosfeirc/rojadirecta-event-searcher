@@ -58,6 +58,7 @@ export class FutbolparatodostvProvider implements SourceProvider {
     event: SportsEvent,
     options: RequestOptions = {},
   ): Promise<Stream[]> {
+    options.signal?.throwIfAborted();
     const ownRefs = event.sources.filter((ref) => ref.sourceId === this.id);
     if (ownRefs.length === 0) return [];
     return readFirstWorkingUrl(

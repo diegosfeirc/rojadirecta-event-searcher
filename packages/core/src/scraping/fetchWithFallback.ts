@@ -12,7 +12,6 @@ const DEFAULT_URL_TIMEOUT_MS = 10_000;
 export interface PageResponse {
   url: string;
   body: Uint8Array;
-  contentType?: string;
 }
 
 export type PageFetcher = (
@@ -43,12 +42,7 @@ export const fetchPage: PageFetcher = async (url, { signal } = {}) => {
     throw new Error(`HTTP ${String(response.status)} ${response.statusText}`);
   }
   const buffer = await response.arrayBuffer();
-  const contentType = response.headers.get("content-type") ?? undefined;
-  return {
-    url: response.url || url,
-    body: new Uint8Array(buffer),
-    ...(contentType ? { contentType } : {}),
-  };
+  return { url: response.url || url, body: new Uint8Array(buffer) };
 };
 
 /**
