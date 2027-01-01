@@ -139,6 +139,32 @@ test.for(["says its size", "does not say its size"])(
   },
 );
 
+test("does not say that only missing ones answered when it could not read a big one", async ({
+  site,
+  page,
+}) => {
+  const missing = "http://cdn.test/missing.m3u8";
+  const big = "http://cdn.test/play?id=7";
+  site.serveHtml(EVENT, fetchAll(missing, big));
+  site.serve(missing, { status: 404 });
+  site.serveWith(big, (_request, response) => {
+    response.writeHead(200, {
+      "access-control-allow-origin": "*",
+      "content-type": "text/plain",
+    });
+    response.write(LIVE + "\n".repeat(5 * 1024 * 1024), () => response.end());
+  });
+  const { watcher, missing: reported } = watch(page);
+  const bigResponse = page.waitForResponse(big);
+
+  await page.goto(EVENT);
+  // The watcher asked for the same body before, so it already has it.
+  await (await bigResponse).body();
+
+  expect(reported.map(({ url }) => url)).toEqual([missing]);
+  expect(watcher.sawOnlyMissing).toBe(false);
+});
+
 test("is not blocked by a response that never ends", async ({ site, page }) => {
   const endless = "http://cdn.test/endless.m3u8";
   site.serveHtml(

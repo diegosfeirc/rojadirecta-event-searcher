@@ -125,8 +125,8 @@ export class ManifestWatcher {
 
     if (declaredBytes(response) > MAX_MANIFEST_BYTES) return;
     const body = await response.body();
+    if (body.length > MAX_MANIFEST_BYTES) return; // it may be a playlist
     this.doubts.delete(request); // what it says decides from here on
-    if (body.length > MAX_MANIFEST_BYTES) return;
     const manifest = parseManifest(body.toString("utf8"), response.url());
     if (!manifest || this.stopped) return;
     this.sawAnother = true;
