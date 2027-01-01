@@ -31,6 +31,10 @@ export interface MeasuredStreams {
  *
  * A stream without a playlist keeps its turn until its time runs out, so a call
  * with many of them takes long. The caller owns the browser.
+ *
+ * Launch the full Chromium (`channel: "chromium"`), as `launchBrowser` does with
+ * a DNS over HTTPS resolver. The headless shell names itself in a header of its
+ * own, and the streams of the sites that refuse it end as unknown.
  */
 export class StreamMeter {
   private readonly browser: Browser;
