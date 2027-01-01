@@ -41,18 +41,17 @@ export const parseDash = (
   url: string,
 ): ManifestVariant[] | undefined => {
   const [mpd] = childrenOf(parseXml(text), "MPD");
-  const periods = childrenOf(mpd, "Period");
-  const period = periods.at(-1);
-  if (!mpd || !period) return undefined;
+  const current = mpd && currentPeriod(mpd);
+  if (!current) return undefined;
+  const { period, elapsed } = current;
   const live = attributeOf(mpd, "type") === "dynamic";
-  const elapsed = secondsOnAir(mpd, periods);
 
   return childrenOf(period, "AdaptationSet")
     .flatMap((set) =>
       childrenOf(set, "Representation").map((item) => ({ set, item })),
     )
-    .slice(0, MAX_VARIANTS)
     .filter(({ set, item }) => isVideo([item, set]))
+    .slice(0, MAX_VARIANTS)
     .map(({ set, item }) => ({
       id: attributeOf(item, "id"),
       height: toCount(attributeOf([item, set], "height")),
@@ -79,18 +78,27 @@ const isVideo = (levels: XmlElement[]): boolean => {
     : VIDEO_CODEC.test(codecs);
 };
 
-/** Seconds since the last period began. NaN when the MPD does not say it well. */
-const secondsOnAir = (mpd: XmlElement, periods: XmlElement[]): number => {
-  let start = 0;
-  let end = 0;
-  for (const period of periods) {
-    start = secondsOf(period, "start") ?? end;
-    end = start + (secondsOf(period, "duration") ?? 0);
-  }
+/**
+ * The last period that already started: an MPD can announce the next ones. Its
+ * `elapsed` seconds are NaN when the MPD does not say well when it began.
+ */
+const currentPeriod = (
+  mpd: XmlElement,
+): { period: XmlElement; elapsed: number } | undefined => {
   const date = attributeOf(mpd, "availabilityStartTime") ?? "";
   const hasZone = /(?:Z|[+-]\d\d:?\d\d)$/.test(date);
   const startedAt = Date.parse(hasZone ? date : `${date}Z`);
-  return (Date.now() - startedAt) / 1000 - start;
+  const onAir = (Date.now() - startedAt) / 1000;
+
+  let current: { period: XmlElement; elapsed: number } | undefined;
+  let end = 0;
+  for (const period of childrenOf(mpd, "Period")) {
+    const start = secondsOf(period, "start") ?? end;
+    if (current && start > onAir) break;
+    current = { period, elapsed: onAir - start };
+    end = start + (secondsOf(period, "duration") ?? 0);
+  }
+  return current;
 };
 
 /** @param levels from the representation up to the MPD: the first ones win */
@@ -168,7 +176,7 @@ const runsOf = (template: XmlElement[], elapsed: number): Run[] => {
     const complete = now() / duration;
     const end = integerOf(template, "endNumber", first + complete - 1n);
     const count = smallest(complete, end - first + 1n);
-    return [{ number: first, time: 0n, duration, count }];
+    return [{ number: first, time: offset, duration, count }];
   }
 
   const entries = childrenOf(timeline, "S");

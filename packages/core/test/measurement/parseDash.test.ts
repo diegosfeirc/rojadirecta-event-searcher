@@ -103,6 +103,13 @@ describe("the variants", () => {
     }
   });
 
+  test("are found after many audio ones", () => {
+    const audio = `<AdaptationSet mimeType="audio/mp4">${`<Representation id="a"/>`.repeat(60)}</AdaptationSet>`;
+    const text = levels({}).replace("<AdaptationSet", `${audio}<AdaptationSet`);
+
+    expect(parseDash(text, MPD_URL)?.map(({ id }) => id)).toEqual(["v"]);
+  });
+
   test.each([
     ["another document", "<html><MPD/></html>"],
     ["an MPD without periods", "<MPD/>"],
@@ -152,6 +159,25 @@ describe("the last segments by duration", () => {
         levels({ before: `<Period start="PT10S" duration="PT1M"/>`, set }),
       ),
     ).toEqual(["13", "14", "15"]);
+  });
+
+  test("are the ones of the last period that already started", () => {
+    const next = (start: string) =>
+      levels({ set: byDuration(`duration="2"`) }).replace(
+        "</MPD>",
+        `<Period start="${start}"><AdaptationSet contentType="video">${byDuration(`duration="2"`, "next-$Number$")}<Representation/></AdaptationSet></Period></MPD>`,
+      );
+
+    expect(segmentsOf(next("PT101S"))).toEqual(["48", "49", "50"]);
+    expect(segmentsOf(next("PT95S"))).toEqual(["next-1", "next-2"]);
+  });
+
+  test("have a time that starts at the offset of the presentation", () => {
+    const attributes = `duration="20" timescale="10" presentationTimeOffset="500"`;
+
+    expect(
+      segmentsOf(levels({ set: byDuration(attributes, "$Time$") })),
+    ).toEqual(["1440", "1460", "1480"]);
   });
 
   test.each([
