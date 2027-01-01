@@ -383,6 +383,13 @@ describe("is not stopped by", () => {
     ]);
   });
 
+  test("a long type that many representations inherit", () => {
+    const set = "<Representation/>".repeat(40_000);
+    const setAttributes = `mimeType="${"a/".repeat(1_000_000)}"`;
+
+    expect(parseDash(levels({ set, setAttributes }), MPD_URL)).toEqual([]);
+  });
+
   test("a long value that the template repeats", () => {
     const text = levels({
       set: byDuration(`duration="60"`, "$Bandwidth$".repeat(500)),

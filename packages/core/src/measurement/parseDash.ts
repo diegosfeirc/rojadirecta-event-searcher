@@ -68,10 +68,10 @@ export const parseDash = (
 
 /** @param levels the representation and its set */
 const isVideo = (levels: XmlElement[]): boolean => {
-  const kind =
-    attributeOf(levels, "contentType") ??
-    attributeOf(levels, "mimeType")?.split("/")[0];
+  const kind = attributeOf(levels, "contentType");
   if (kind !== undefined) return kind === "video";
+  const type = attributeOf(levels, "mimeType");
+  if (type !== undefined) return type.startsWith("video/");
   const codecs = attributeOf(levels, "codecs");
   return codecs === undefined
     ? attributeOf(levels, "height") !== undefined
