@@ -10,3 +10,7 @@ catalog:
   "@types/node": ^26.6.12
   playwright: ^1.66.1
   "@playwright/test": ^1.66.1
+
+# drizzle-kit reads its config with esbuild, whose install script checks its binary.
+allowBuilds:
+  esbuild: true

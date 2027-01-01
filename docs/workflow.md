@@ -15,7 +15,7 @@ Both branches accept only pull requests with `verify` green, and only merge comm
 
 | When                   | Workflow          | What happens                                                                          |
 | ---------------------- | ----------------- | ------------------------------------------------------------------------------------- |
-| PR to any branch       | `ci.yml`          | `verify`: lint, format check, typecheck, tests and build                              |
+| PR to any branch       | `ci.yml`          | `verify`: lint, format check, typecheck, migrations check, tests and build            |
 | Merge to `development` | `deploy-dev.yml`  | `verify`, then `deploy` (a Vercel preview, linked to the dev URL), then `e2e`         |
 | Merge to `main`        | `deploy-prod.yml` | `verify`, then the owner approves, then a staged deploy, a smoke test and the promote |
 

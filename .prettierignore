@@ -1,2 +1,4 @@
 pnpm-lock.yaml
 apps/web/AGENTS.md
+# Written by drizzle-kit
+packages/db/migrations/
