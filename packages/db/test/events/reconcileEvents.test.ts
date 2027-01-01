@@ -259,11 +259,11 @@ describe("two stored events that are one, and one that was two", () => {
     });
   });
 
-  test("leaves the id to the first of the events that share a stored one", () => {
+  test("leaves the id to the event with the main reference, even if it comes last", () => {
     const known = stored({ sources: refs("site-a:1", "site-b:1") });
     const events = [
+      buildOtherEvent({ startsAt: at("14:50"), sources: refs("site-b:1") }),
       buildEvent({ sources: refs("site-a:1") }),
-      buildOtherEvent({ sources: refs("site-b:1") }),
     ];
 
     expect(
@@ -272,6 +272,23 @@ describe("two stored events that are one, and one that was two", () => {
       ...NOTHING,
       inserted: [{ id: "new-1", sources: refs("site-b:1") }],
       updated: [{ id: FIRST, sources: refs("site-a:1") }],
+    });
+  });
+
+  test("leaves the id to the first event when none has the main reference", () => {
+    const known = stored({
+      sources: refs("site-a:1", "site-b:1", "site-c:1"),
+    });
+    const events = [
+      buildEvent({ sources: refs("site-c:1") }),
+      buildOtherEvent({ sources: refs("site-b:1") }),
+    ];
+    const runs = [failedRun("site-a"), okRun("site-b"), okRun("site-c")];
+
+    expect(reconcile(events, runs, [known])).toMatchObject({
+      ...NOTHING,
+      inserted: [{ id: "new-1", sources: refs("site-b:1") }],
+      updated: [{ id: FIRST, sources: refs("site-a:1", "site-c:1") }],
     });
   });
 
@@ -360,21 +377,30 @@ describe("withdrawing what a source no longer lists", () => {
     });
   });
 
-  test("keeps the reference when the match started by the time of either source", () => {
-    const known = stored({ sources: refs("site-a:1", "site-b:1") });
-    const later = buildEvent({
-      startsAt: at("15:20"),
-      sources: refs("site-b:1"),
-    });
+  test.each([
+    ["stored", at("15:00"), at("15:20")],
+    ["new", at("15:20"), at("15:00")],
+  ])(
+    "keeps the reference when the match started by its %s time",
+    (_, storedStart, newStart) => {
+      const known = stored({
+        startsAt: storedStart,
+        sources: refs("site-a:1", "site-b:1"),
+      });
+      const moved = buildEvent({
+        startsAt: newStart,
+        sources: refs("site-b:1"),
+      });
 
-    expect(
-      reconcile([other, later], [okRun("site-a"), okRun("site-b")], [known], {
-        now: at("15:10"),
-      }),
-    ).toMatchObject({
-      updated: [
-        { startsAt: at("15:20"), sources: refs("site-b:1", "site-a:1") },
-      ],
-    });
-  });
+      expect(
+        reconcile([other, moved], [okRun("site-a"), okRun("site-b")], [known], {
+          now: at("15:10"),
+        }),
+      ).toMatchObject({
+        updated: [
+          { startsAt: newStart, sources: refs("site-b:1", "site-a:1") },
+        ],
+      });
+    },
+  );
 });

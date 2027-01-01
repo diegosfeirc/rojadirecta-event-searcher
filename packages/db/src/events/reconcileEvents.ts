@@ -153,6 +153,10 @@ const withUniqueReferences = (events: readonly SportsEvent[]) => {
  * The stored events that each event of the answer is, the oldest first. A
  * stored event is claimed only once.
  *
+ * When several events of the answer share a stored one, it goes to the one that
+ * brings its main reference, or else to the first of them. The others look for
+ * another one in the second step, and get a new id if there is none.
+ *
  * The references of the whole answer go first, so that a match that only looks
  * alike never takes the id of the one with the exact reference. Then the events
  * left without a stored one are compared with the stored ones left, which finds
@@ -168,17 +172,20 @@ const claimStored = (
   const free = new Set(stored);
 
   const holders = new Map(
-    stored.flatMap((event) =>
-      event.sources.map((ref) => [keyOf(ref), event] as const),
+    events.flatMap(({ sources }, index) =>
+      sources.map((ref) => [keyOf(ref), index] as const),
     ),
   );
-  for (const event of events) {
-    const sharing = new Set(
-      event.sources.map((ref) => holders.get(keyOf(ref))),
+  for (const candidate of stored) {
+    const [main, ...others] = candidate.sources.map((ref) =>
+      holders.get(keyOf(ref)),
     );
-    const claimed = stored.filter((it) => sharing.has(it) && free.has(it));
-    if (claimed.length > 0) claims.set(event, claimed);
-    for (const it of claimed) free.delete(it);
+    // Infinity, which is the place of no event, when nobody brings any.
+    const first = Math.min(...others.map((index) => index ?? Infinity));
+    const event = events[main ?? first];
+    if (!event) continue;
+    claims.set(event, [...(claims.get(event) ?? []), candidate]);
+    free.delete(candidate);
   }
 
   const isSame = createSameEventRule();
