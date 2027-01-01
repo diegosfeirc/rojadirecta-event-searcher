@@ -335,6 +335,7 @@ export class StreamProbe {
       throw new Error(`a segment answered ${response.status}`);
     }
     if (response.bytes.length === 0) throw new Error("a segment came empty");
+    if (isWebPage(response.bytes)) throw new Error("a segment is a web page");
     return { segment, response };
   }
 
@@ -439,6 +440,15 @@ export class StreamProbe {
 const ENDED = "the playlist has ended";
 
 const isOk = (status: number): boolean => status >= 200 && status < 300;
+
+/**
+ * Some sites answer 200 with an error page. Only the bytes tell, because others
+ * serve good segments as `text/html`.
+ */
+const isWebPage = (bytes: Uint8Array): boolean =>
+  /^\s*<(?:!doctype|html|\?xml)/i.test(
+    new TextDecoder().decode(bytes.subarray(0, 256)),
+  );
 
 /** @throws Error when the response is not a whole manifest */
 const readManifest = ({

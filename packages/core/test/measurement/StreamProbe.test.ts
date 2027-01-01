@@ -248,6 +248,26 @@ test("goes down to the next variant when the best one is broken", async ({
   expect(await probe(site)).toMatchObject({ status: "live", quality: 720 });
 });
 
+test("does not take an error page with status 200 for a segment", async ({
+  site,
+}) => {
+  servePlayer(site, MASTER);
+  serveText(
+    site,
+    MASTER,
+    hlsMaster([
+      { uri: "1080.m3u8", height: 1080 },
+      { uri: "720.m3u8", height: 720 },
+    ]),
+  );
+  serveText(site, `${CDN}1080.m3u8`, hlsPlaylist(["error.ts"]));
+  serveText(site, `${CDN}720.m3u8`, hlsPlaylist(["good.ts"]));
+  site.serveHtml(`${CDN}error.ts`, htmlPage("<p>not here</p>"));
+  site.serve(`${CDN}good.ts`, { type: "video/mp2t", body: SEGMENT_720P });
+
+  expect(await probe(site)).toMatchObject({ status: "live", quality: 720 });
+});
+
 test("never measures a track with only audio", async ({ site }) => {
   servePlayer(site, MASTER, `${CDN}audio.m3u8`);
   serveText(
