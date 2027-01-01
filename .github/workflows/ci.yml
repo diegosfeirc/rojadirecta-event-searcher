@@ -17,6 +17,21 @@ jobs:
     name: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Only for the test of concurrent saves: the others embed their own Postgres,
+    # which runs one transaction at a time. The same major version as that one.
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          # Empty and gone with the job, so it needs no password.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,8 +44,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      # Fails when the tables changed and nobody generated the migration.
+      - run: pnpm db:check
       # The full Chromium, not only the headless shell: DNS over HTTPS needs it.
       # No cache, as Playwright recommends: restoring it takes as long as downloading.
       - run: pnpm --filter @event-searcher/core exec playwright install --with-deps chromium
       - run: pnpm test
+        env:
+          DATABASE_TEST_URL: postgresql://postgres@127.0.0.1:5432/postgres
       - run: pnpm build

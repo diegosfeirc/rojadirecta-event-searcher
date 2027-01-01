@@ -231,10 +231,13 @@ describe(".env.example", () => {
     readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
   );
 
+  // The ones of the database belong to packages/db, which has its own test.
   test("has exactly the variables of the schema", () => {
-    expect(Object.keys(example).sort()).toEqual(
-      Object.keys(environmentSchema.shape).sort(),
-    );
+    expect(
+      Object.keys(example)
+        .filter((name) => !name.startsWith("DATABASE_"))
+        .sort(),
+    ).toEqual(Object.keys(environmentSchema.shape).sort());
   });
 
   test("holds the defaults, so copying it changes nothing", () => {

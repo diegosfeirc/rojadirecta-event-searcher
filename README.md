@@ -41,14 +41,18 @@ Run them from the repository root:
 
 - `pnpm install` installs the dependencies of every workspace.
 - `pnpm --filter @event-searcher/core exec playwright install chromium` downloads the Chromium that Playwright drives. Run it once after `pnpm install`, and again whenever Playwright is upgraded. The scraper and `pnpm test` need it. It must be the full Chromium, which this command installs, and not only the headless shell (`--only-shell`): DNS over HTTPS does not work in the shell, and the tests and CI check it.
-- `pnpm build` builds core, the worker and the web app.
-- `pnpm dev` builds core, then runs the three workspaces in watch mode. The web app is served at http://localhost:3000.
+- `pnpm build` builds core, the database package, the worker and the web app.
+- `pnpm dev` builds core, then runs core, the worker and the web app in watch mode. The web app is served at http://localhost:3000.
 - `pnpm --filter @event-searcher/core scrape "Albany - Syracuse"` runs the scraper once for that event (the quotes are optional). With the default configuration it opens a visible browser window, plays the stream and ends when you close the tab. It reads the [configuration](#configuration) first, and it exits with code 1 and a message, followed by a line per detail (the invalid variables, or the links that were tried), if something fails.
+- `pnpm db:start` serves a local Postgres at `127.0.0.1:5433` until you press Ctrl+C. There is nothing to install, and its data stays in `packages/db/.pglite/`: delete that folder to start again. Only for development.
+- `pnpm db:migrate` creates or updates the tables of the database of `DATABASE_URL`, by default the local one. Running it again does nothing.
+- `pnpm db:generate` writes the migration of a change in `packages/db/src/schema.ts`. Commit it with the change.
+- `pnpm db:check` fails if a migration is missing or not committed. CI runs it.
 - `pnpm lint` runs ESLint with type-aware rules and fails on any warning. It builds core and generates the web route types first, so it works on a fresh clone.
 - `pnpm typecheck` runs `tsc --noEmit` in every workspace, after the same preparation as `pnpm lint`.
 - `pnpm format` formats the whole repository with Prettier.
 - `pnpm format:check` fails if any file is not formatted. CI runs it.
-- `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. The core tests drive a real headless Chromium, so install it first (see above). They never reach the network. Filter with `pnpm test --project @event-searcher/core`.
+- `pnpm test` builds core, then runs the Vitest tests of every workspace in one process. The core tests drive a real headless Chromium, so install it first (see above). They never reach the network. Filter with `pnpm test --project @event-searcher/core`. The tests of concurrent saves need a real Postgres and are skipped without one: set `DATABASE_TEST_URL` to a server where they may create and delete databases of their own.
 - `pnpm test:watch` does the same in watch mode. Core is built only at startup, so restart it to test the worker against core changes.
 - `pnpm --filter @event-searcher/web e2e` runs the Playwright smoke test of the web app: it builds and starts the app, or tests a deployment when `BASE_URL` is set. Install Chromium first with `pnpm --filter @event-searcher/web exec playwright install chromium`.
 
@@ -62,9 +66,17 @@ If a value is not valid, `scrape` prints which variables to fix, never their val
 
 `DOH_RESOLVER` makes Chromium resolve names over HTTPS, for when your provider blocks the site by DNS. It launches the full Chromium with a temporary profile that is removed when the browser closes, and the resolver you choose sees every name the browser looks up. It also opens one extra blank window, which closes when the command ends. If the resolver does not work, `scrape` reports that the site is unavailable. `SOURCES`, `SOURCE_TIMEOUT_MS` and `SOURCE_CONCURRENCY` are for the source aggregator and have no effect yet.
 
+`DATABASE_URL` says where Postgres is. Only `pnpm db:migrate` reads it for now, from the same `.env`, and it never prints it.
+
+### Database
+
+Events, their streams and how each source did are stored in Postgres, both in development and in production. Drizzle has different tables, types and migrations for each engine, so SQLite in development would mean two schemas to keep equal, and tests that prove nothing about production. Instead, development and the tests run [PGlite](https://pglite.dev), which is Postgres embedded in Node.js.
+
+If a branch with a migration integrates another one from `development`, generate yours again: Drizzle skips every migration older than the last one that a database applied. Restore `packages/db/migrations/` to the version of `development` and run `pnpm db:generate`.
+
 ### Continuous integration and deploys
 
-The `CI` workflow runs on every pull request. Its single `verify` job runs lint, format check, typecheck, tests and build. It installs the full Chromium (DNS over HTTPS needs it, the headless shell is not enough). Merging to `development` or `main` runs `verify` again and then deploys to Vercel. The branches, the environments, the rulesets and the rollback are in [docs/workflow.md](docs/workflow.md).
+The `CI` workflow runs on every pull request. Its single `verify` job runs lint, format check, typecheck, migrations check, tests and build, with a Postgres server for the tests of concurrent saves. It installs the full Chromium (DNS over HTTPS needs it, the headless shell is not enough). Merging to `development` or `main` runs `verify` again and then deploys to Vercel. The branches, the environments, the rulesets and the rollback are in [docs/workflow.md](docs/workflow.md).
 
 ### Layout
 
@@ -89,6 +101,14 @@ Each workspace keeps its tests in a `test/` folder that mirrors its sources, nev
   - `src/domain/`: the zod schemas and types of `SportsEvent` and `Stream`, and the `SourceProvider` interface that every source implements. It imports no other folder of core, and a test checks that the root entry never loads Playwright.
   - `src/errors.ts`: the typed errors.
   - `test/`: the tests, with the fake site, the page builders and the `FakeProvider` they share in `test/support/`.
+- `packages/db`: the database (`@event-searcher/db`), without Playwright. The worker will write in it and the web app read from it, but neither uses it yet.
+  - `src/events/`: `EventStore` saves an answer of the aggregator and reads the events. Each event has a uuid that stays the same between answers, even if its time or its sources change. `reconcileEvents` decides what to add, change, merge and withdraw: an upcoming match that its source stops listing is withdrawn, unless the source failed, gave invalid items or gave nothing.
+  - `src/streams/`: `StreamStore` saves and reads the streams of an event, and keeps the measurements that a later answer lacks.
+  - `src/runs/`: how each source did. `RunStore` gives the history that the ranking uses.
+  - `src/deleteExpired.ts`: deletes the events that started more than 48 hours ago, with their streams, and the runs older than 7 days. Nothing calls it on its own yet.
+  - `src/openDatabase.ts`, `src/config.ts` and `src/runMigrations.ts`: the pool of connections, `DATABASE_URL` and the migrations of `migrations/`.
+  - `src/schema.ts`: the tables.
+  - `src/local/` and `src/cli/`: the local database, and the commands `db:start` and `db:migrate`.
 - `apps/worker`: Node process that will run the scraper in the background. Tests in `test/`.
 - `apps/web`: Next.js web app. Pages in `app/`, tests in `test/`, and the e2e tests in `test/e2e/`.
 
