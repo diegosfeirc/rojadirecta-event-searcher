@@ -163,7 +163,12 @@ test("leaves out a channel that is always on, even if it has a start", async () 
 });
 
 test("keeps an event whose optional fields are empty", async () => {
-  const event = await listOne({ tag: null, locale: null, substreams: null });
+  const event = await listOne({
+    tag: null,
+    locale: null,
+    always_live: null,
+    substreams: null,
+  });
 
   expect(event?.title).toBe("Liverpool vs. Arsenal");
   expect(event?.league).toBeUndefined();

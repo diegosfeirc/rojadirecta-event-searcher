@@ -81,6 +81,15 @@ test.each([
   expect(events.map(({ startsAt }) => startsAt.toISOString())).toEqual(starts);
 });
 
+test("a date in the title is not a time", async () => {
+  const provider = createProvider(
+    listWith("NBA 31.12.2026 | DIRECTO"),
+    "2026-12-31T12:00:00Z",
+  );
+
+  expect(await provider.listEvents(WIDE_RANGE)).toEqual([]);
+});
+
 test("a match that started before midnight is of yesterday", async () => {
   const [event] = await createProvider(
     listWith("A - B (23:30)"),

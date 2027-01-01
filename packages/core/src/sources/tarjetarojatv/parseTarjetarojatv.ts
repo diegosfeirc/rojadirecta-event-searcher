@@ -65,6 +65,15 @@ export const parseTarjetarojatv = (
       watch_time,
       embeds,
     } = match.attributes;
+    const links = embeds.data.map(({ idioma, attributes }) => ({
+      url: attributes.embed_iframe,
+      language: idioma,
+    }));
+    // One broken link is left out, but if all of them are, the file changed.
+    if (links.length > 0 && links.every(({ url }) => url === undefined)) {
+      builder.addUnreadable();
+      continue;
+    }
     const { league, title } = splitLeague(diary_description);
     const teams: [string, string] | undefined =
       home_team && away_team ? [home_team, away_team] : undefined;
@@ -77,10 +86,7 @@ export const parseTarjetarojatv = (
       sport: mapSport([league], "football"),
       league,
       startsAt: readSourceTime(watch_time.replace(" ", "T"), "UTC"),
-      links: embeds.data.map(({ idioma, attributes }) => ({
-        url: attributes.embed_iframe,
-        language: idioma,
-      })),
+      links,
     });
   }
   // Seen on 2027-01-01: between one day and the next, the file has no matches.

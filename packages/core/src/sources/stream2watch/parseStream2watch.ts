@@ -23,7 +23,7 @@ const ppvStreamItemSchema = z.object({
   name: z.string().trim().min(1),
   tag: z.string().trim().catch(""),
   starts_at: z.number(),
-  always_live: ppvFlagSchema.optional(),
+  always_live: ppvFlagSchema.optional().catch(undefined),
   locale: optionalText,
   category_name: z.string().trim(),
   iframe: optionalText,

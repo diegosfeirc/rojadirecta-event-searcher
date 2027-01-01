@@ -152,6 +152,14 @@ test("skips an invalid match and keeps the others", async () => {
 
 test.each([
   ["only invalid matches", fileWith({}, null)],
+  [
+    "links in another field",
+    fileWith(
+      buildMatch({
+        embeds: { data: [{ attributes: { embed_url: "/embed/1" } }] },
+      }),
+    ),
+  ],
   ["another payload", JSON.stringify({ error: "limit" })],
   ["a web page instead of the file", PAGE],
 ])("rejects with %s", async (_problem, file) => {
