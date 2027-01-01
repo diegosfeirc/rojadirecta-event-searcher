@@ -9,9 +9,9 @@ import { sportsEventSchema, type SportsEvent } from "../domain/SportsEvent.ts";
 import { streamSchema, type Stream } from "../domain/Stream.ts";
 import { ScraperError, SourceTimeoutError } from "../errors.ts";
 import { normalizeLeague } from "../names/normalizeLeague.ts";
-import { isSameEvent, type SameEventRule } from "./isSameEvent.ts";
+import { isSameEvent, type SameEventRule } from "../names/isSameEvent.ts";
 import { mergeEvents } from "./mergeEvents.ts";
-import { withDeadline } from "../withDeadline.ts";
+import { withDeadline } from "../time/withDeadline.ts";
 
 export const DEFAULT_CONCURRENCY = 4;
 export const DEFAULT_TIMEOUT_MS = 30_000;

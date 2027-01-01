@@ -10,7 +10,7 @@ export {
   createSameEventRule,
   type SameEventOptions,
   type SameEventRule,
-} from "./aggregator/isSameEvent.ts";
+} from "./names/isSameEvent.ts";
 export {
   sourceIdSchema,
   sourceReferenceSchema,

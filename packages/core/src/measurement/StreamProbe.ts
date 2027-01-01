@@ -7,7 +7,7 @@ import {
 } from "../chromium/tabs.ts";
 import type { Stream } from "../domain/Stream.ts";
 import { BrowserClosedError, describeFailure } from "../errors.ts";
-import { withDeadline } from "../withDeadline.ts";
+import { withDeadline } from "../time/withDeadline.ts";
 import { fetchInFrame, type FrameResponse } from "./fetchInFrame.ts";
 import {
   isMissing,

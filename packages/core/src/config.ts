@@ -8,7 +8,18 @@ import {
 import { ConfigError } from "./errors.ts";
 
 /** Sources that exist. A new source is added here when its provider is. */
-const KNOWN_SOURCES = ["rojadirecta"] as const;
+export const KNOWN_SOURCES = [
+  "rojadirecta",
+  "stream2watch",
+  "rusticotv",
+  "futbolparatodostv",
+  "futbolparapobres",
+  "tarjetarojatv",
+  "batmanstream",
+  "tiroalpalo",
+] as const;
+
+export type SourceName = (typeof KNOWN_SOURCES)[number];
 
 /** Largest delay that setTimeout accepts. */
 const MAX_TIMER_MS = 2_147_483_647;
@@ -17,6 +28,8 @@ const MAX_TIMER_MS = 2_147_483_647;
 // value to write in .env, so every rule has its sentence.
 const WHOLE_NUMBER = "must be a whole number, 1 or more";
 const HTTPS_URL = "must be an https URL, like https://1.1.1.1/dns-query";
+const HTTP_URLS =
+  "must list http or https URLs, separated by commas, without repeating any";
 const MILLISECONDS = `must be a whole number of milliseconds, from 1 to ${String(MAX_TIMER_MS)}`;
 
 /** A blank variable is the same as a missing one: it takes the default. */
@@ -34,8 +47,6 @@ const wholeNumber = (message: string, max = Number.MAX_SAFE_INTEGER) =>
     .transform(Number)
     .pipe(z.number(message).int(message).min(1, message).max(max, message));
 
-export type SourceName = (typeof KNOWN_SOURCES)[number];
-
 const SOURCES_RULE = `must list known sources (${KNOWN_SOURCES.join(", ")}), separated by commas, without repeating any`;
 
 const sourceList = z
@@ -47,6 +58,36 @@ const sourceList = z
       .refine((ids) => new Set(ids).size === ids.length, SOURCES_RULE),
   )
   .default(["rojadirecta"]);
+
+const httpUrl = z.url(HTTP_URLS).regex(/^https?:\/\/[^\s]+$/i, HTTP_URLS);
+
+const urlList = (defaults: readonly [string, ...string[]]) =>
+  z
+    .string()
+    .transform((value) => value.split(",").map((url) => url.trim()))
+    .pipe(
+      z
+        .array(httpUrl, HTTP_URLS)
+        .min(1, HTTP_URLS)
+        .refine((urls) => new Set(urls).size === urls.length, HTTP_URLS),
+    )
+    .default([...defaults]);
+
+export const DEFAULT_SOURCE_URLS: Record<
+  SourceName,
+  readonly [string, ...string[]]
+> = {
+  rojadirecta: ["https://lrojadirecta.com/"],
+  stream2watch: ["https://api.ppv.st/api/streams", "https://stream2watch.sbs/"],
+  rusticotv: ["https://rusticotv.st/"],
+  futbolparatodostv: ["https://futbolparatodostv.la"],
+  futbolparapobres: [
+    "https://www.futbolparapobres.com/2026/10/agenda-deportiva_01115862884.html",
+  ],
+  tarjetarojatv: ["https://www.tarjetarojatv.bid/"],
+  batmanstream: ["https://batmanstream.buzz/"],
+  tiroalpalo: ["https://tiroalpaloffic.net/directo"],
+};
 
 /** The variables of .env, by name. Key order is the order of the problems. */
 export const environmentSchema = z.object({
@@ -82,6 +123,16 @@ export const environmentSchema = z.object({
   SOURCE_CONCURRENCY: setting(
     wholeNumber(WHOLE_NUMBER).default(DEFAULT_CONCURRENCY),
   ),
+  ROJADIRECTA_URLS: setting(urlList(DEFAULT_SOURCE_URLS.rojadirecta)),
+  STREAM2WATCH_URLS: setting(urlList(DEFAULT_SOURCE_URLS.stream2watch)),
+  RUSTICOTV_URLS: setting(urlList(DEFAULT_SOURCE_URLS.rusticotv)),
+  FUTBOLPARATODOSTV_URLS: setting(
+    urlList(DEFAULT_SOURCE_URLS.futbolparatodostv),
+  ),
+  FUTBOLPARAPOBRES_URLS: setting(urlList(DEFAULT_SOURCE_URLS.futbolparapobres)),
+  TARJETAROJATV_URLS: setting(urlList(DEFAULT_SOURCE_URLS.tarjetarojatv)),
+  BATMANSTREAM_URLS: setting(urlList(DEFAULT_SOURCE_URLS.batmanstream)),
+  TIROALPALO_URLS: setting(urlList(DEFAULT_SOURCE_URLS.tiroalpalo)),
 });
 
 export interface Config {
@@ -100,6 +151,8 @@ export interface Config {
   sourceTimeoutMs: number;
   /** How many queries to the sources run at once. */
   sourceConcurrency: number;
+  /** Configured URLs per source, tried in order as fallbacks. */
+  sourceUrls: Record<SourceName, readonly string[]>;
 }
 
 /**
@@ -127,5 +180,15 @@ export const loadConfig = (environment: NodeJS.ProcessEnv): Config => {
     sources: values.SOURCES,
     sourceTimeoutMs: values.SOURCE_TIMEOUT_MS,
     sourceConcurrency: values.SOURCE_CONCURRENCY,
+    sourceUrls: {
+      rojadirecta: values.ROJADIRECTA_URLS,
+      stream2watch: values.STREAM2WATCH_URLS,
+      rusticotv: values.RUSTICOTV_URLS,
+      futbolparatodostv: values.FUTBOLPARATODOSTV_URLS,
+      futbolparapobres: values.FUTBOLPARAPOBRES_URLS,
+      tarjetarojatv: values.TARJETAROJATV_URLS,
+      batmanstream: values.BATMANSTREAM_URLS,
+      tiroalpalo: values.TIROALPALO_URLS,
+    },
   };
 };
