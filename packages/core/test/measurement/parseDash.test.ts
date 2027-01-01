@@ -335,6 +335,36 @@ describe("is not stopped by", () => {
     expect(parseDash(text, MPD_URL)).toHaveLength(50);
   });
 
+  test.each([
+    ["attributes", (name: string) => `<SegmentTemplate ${name}="1"/>`],
+    ["tags", (name: string) => `<${name}/>`],
+  ])("many different %s, with many variants", (kind, write) => {
+    const names = Array.from({ length: 200_000 }, (_, i) => `a${i}`);
+    const many =
+      kind === "attributes"
+        ? write(names.join(`="1" `))
+        : names.map(write).join("");
+    const set = `${many}${`<Representation id="v" height="1"/>`.repeat(49)}`;
+    const variants = parseDash(
+      levels({ period: byDuration(`duration="45"`, "$Number$"), set }),
+      MPD_URL,
+    );
+
+    expect(variants).toHaveLength(50);
+    expect(variants?.[49]?.playlist?.segments.map(({ url }) => url)).toEqual([
+      "http://cdn.test/live/1",
+      "http://cdn.test/live/2",
+    ]);
+  });
+
+  test("a long value that the template repeats", () => {
+    const text = levels({
+      set: byDuration(`duration="60"`, "$Bandwidth$".repeat(500)),
+    }).replace(`bandwidth="5"`, `bandwidth="${"9".repeat(900_000)}"`);
+
+    expect(segmentsOf(text)?.[0]).toHaveLength("$Bandwidth$".length * 500);
+  });
+
   test("a false root in a comment", () => {
     const text = mpd().replace("<MPD", `<!-- <MPD a="b"> --><MPD`);
 

@@ -50,22 +50,12 @@ export const parseManifest = (
 ): Manifest | undefined => {
   try {
     if (/^\s*#EXTM3U/.test(text)) return parseHls(text, url);
-    if (/<MPD[\s>]/.test(text)) return readDash(text, url);
+    if (/<MPD[\s>]/.test(text)) {
+      const variants = parseDash(text, url);
+      return variants && { kind: "master", variants, playlistUrls: [] };
+    }
   } catch {
     // The parsers throw on what they cannot read.
   }
   return undefined;
 };
-
-const readDash = (text: string, url: string): Manifest | undefined => {
-  const variants = parseDash(text, url)?.map((variant) => ({
-    ...variant,
-    height: positive(variant.height),
-    bandwidth: positive(variant.bandwidth),
-  }));
-  return variants && { kind: "master", variants, playlistUrls: [] };
-};
-
-/** The parsers give NaN or 0 for what a manifest leaves out or writes wrong. */
-const positive = (value: number | undefined): number | undefined =>
-  Number.isSafeInteger(value) && Number(value) > 0 ? value : undefined;

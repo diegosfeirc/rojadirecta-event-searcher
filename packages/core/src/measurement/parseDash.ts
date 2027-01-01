@@ -1,5 +1,6 @@
 import type { ManifestVariant, Segment } from "./parseManifest.ts";
 import { MAX_URL_LENGTH, resolveUrl } from "./resolveUrl.ts";
+import { toCount } from "./toCount.ts";
 import {
   attributeOf,
   childrenOf,
@@ -51,29 +52,31 @@ export const parseDash = (
       childrenOf(set, "Representation").map((item) => ({ set, item })),
     )
     .slice(0, MAX_VARIANTS)
-    .map(({ set, item }) => ({ set, item, all: { ...set, ...item } }))
-    .filter(({ all }) => isVideo(all))
-    .map(({ set, item, all }) => ({
+    .filter(({ set, item }) => isVideo([item, set]))
+    .map(({ set, item }) => ({
       id: attributeOf(item, "id"),
-      height: Number(attributeOf(all, "height")),
-      bandwidth: Number(attributeOf(item, "bandwidth")),
+      height: toCount(attributeOf([item, set], "height")),
+      bandwidth: toCount(attributeOf(item, "bandwidth")),
       playlistUrl: url,
       playlist: {
         ended: !live,
         segments: live
-          ? lastSegments([mpd, period, set, item], elapsed, url)
+          ? lastSegments([item, set, period, mpd], elapsed, url)
           : [],
       },
     }));
 };
 
-const isVideo = (item: XmlElement): boolean => {
+/** @param levels the representation and its set */
+const isVideo = (levels: XmlElement[]): boolean => {
   const kind =
-    attributeOf(item, "contentType") ??
-    attributeOf(item, "mimeType")?.split("/")[0];
+    attributeOf(levels, "contentType") ??
+    attributeOf(levels, "mimeType")?.split("/")[0];
   if (kind !== undefined) return kind === "video";
-  const codecs = attributeOf(item, "codecs");
-  return codecs === undefined ? "@height" in item : VIDEO_CODEC.test(codecs);
+  const codecs = attributeOf(levels, "codecs");
+  return codecs === undefined
+    ? attributeOf(levels, "height") !== undefined
+    : VIDEO_CODEC.test(codecs);
 };
 
 /** Seconds since the last period began. NaN when the MPD does not say it well. */
@@ -90,31 +93,26 @@ const secondsOnAir = (mpd: XmlElement, periods: XmlElement[]): number => {
   return (Date.now() - startedAt) / 1000 - start;
 };
 
-/** @param levels from the MPD to the representation: the lower ones win */
+/** @param levels from the representation up to the MPD: the first ones win */
 const lastSegments = (
   levels: XmlElement[],
   elapsed: number,
   url: string,
 ): Segment[] => {
-  const base = levels.reduce(
+  const base = levels.reduceRight(
     (above, level) =>
       resolveUrl(textOf(childrenOf(level, "BaseURL")[0]), above) ?? above,
     url,
   );
-  const inherit = (name: string): XmlElement =>
-    levels.reduce<XmlElement>(
-      (above, level) => ({ ...above, ...childrenOf(level, name)[0] }),
-      {},
-    );
+  // Looked up and not merged: a site can write a level with 200,000 attributes,
+  // which would be copied for each variant.
+  const inherit = (name: string): XmlElement[] =>
+    levels.flatMap((level) => childrenOf(level, name).slice(0, 1));
   const list = childrenOf(inherit("SegmentList"), "SegmentURL");
   let urls = list.map((entry) => attributeOf(entry, "media")).slice(-SEGMENTS);
   if (list.length === 0) {
     try {
-      urls = fillTemplate(
-        inherit("SegmentTemplate"),
-        levels.at(-1) ?? {},
-        elapsed,
-      );
+      urls = fillTemplate(inherit("SegmentTemplate"), levels[0] ?? {}, elapsed);
     } catch {
       return []; // a number in it makes no sense
     }
@@ -127,7 +125,7 @@ const lastSegments = (
 
 /** The URLs of the last segments, with `$Number$` and the others replaced. */
 const fillTemplate = (
-  template: XmlElement,
+  template: XmlElement[],
   item: XmlElement,
   elapsed: number,
 ): string[] => {
@@ -138,7 +136,7 @@ const fillTemplate = (
   return lastOf(runsOf(template, elapsed)).map(({ number, time }) => {
     const values: Record<string, string | undefined> = {
       RepresentationID: id,
-      Bandwidth: attributeOf(item, "bandwidth"),
+      Bandwidth: toCount(attributeOf(item, "bandwidth"))?.toString(),
       Number: String(number),
       Time: String(time),
     };
@@ -156,7 +154,7 @@ const fillTemplate = (
 };
 
 /** @throws Error when a number is written wrong */
-const runsOf = (template: XmlElement, elapsed: number): Run[] => {
+const runsOf = (template: XmlElement[], elapsed: number): Run[] => {
   const first = integerOf(template, "startNumber", 1n);
   const offset = integerOf(template, "presentationTimeOffset", 0n);
   const timescale = Number(integerOf(template, "timescale", 1n));

@@ -15,18 +15,26 @@ const parser = new XMLParser({
 export const parseXml = (text: string): XmlElement =>
   parser.parse(text) as XmlElement;
 
+/** One element, or several that inherit from each other: the first ones win. */
+type Inherited = XmlElement | XmlElement[];
+
+const valueOf = (from: Inherited, key: string): unknown =>
+  Array.isArray(from)
+    ? from.find((element) => element[key] !== undefined)?.[key]
+    : from[key];
+
 export const childrenOf = (
-  element: XmlElement | undefined,
+  from: Inherited | undefined,
   name: string,
 ): XmlElement[] => {
-  const children = element?.[name];
+  const children = from && valueOf(from, name);
   return Array.isArray(children)
     ? children.filter((child): child is XmlElement => typeof child === "object")
     : [];
 };
 
-const stringOf = (element: XmlElement, key: string): string | undefined => {
-  const value = element[key];
+const stringOf = (from: Inherited, key: string): string | undefined => {
+  const value = valueOf(from, key);
   return typeof value === "string" ? value : undefined;
 };
 
@@ -34,9 +42,9 @@ export const textOf = (element: XmlElement | undefined): string =>
   (element && stringOf(element, "#text")) ?? "";
 
 export const attributeOf = (
-  element: XmlElement,
+  from: Inherited,
   name: string,
-): string | undefined => stringOf(element, `@${name}`);
+): string | undefined => stringOf(from, `@${name}`);
 
 /**
  * A big integer, because a time counted from 1970 in tenths of a microsecond
@@ -44,11 +52,11 @@ export const attributeOf = (
  * @throws Error when it is written and is not an integer of a sane size
  */
 export const integerOf = (
-  element: XmlElement,
+  from: Inherited,
   name: string,
   absent: bigint,
 ): bigint => {
-  const text = attributeOf(element, name);
+  const text = attributeOf(from, name);
   if (text === undefined) return absent;
   if (!/^-?\d{1,20}$/.test(text)) throw new Error(`${name} is not an integer`);
   return BigInt(text);
