@@ -3,8 +3,7 @@ import {
   sourceReferenceSchema,
   type SourceReference,
 } from "./SourceReference.ts";
-
-const text = z.string().trim().min(1);
+import { textSchema as text } from "./text.ts";
 
 /** A closed list, so that sources can be compared and filtered by exact sport. */
 export const sportSchema = z.enum([
