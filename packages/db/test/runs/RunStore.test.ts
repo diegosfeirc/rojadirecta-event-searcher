@@ -1,7 +1,8 @@
-import { rankStreams } from "@event-searcher/core";
+import { rankStreams, type SourceRun } from "@event-searcher/core";
 import { expect } from "vitest";
 import { insertRuns } from "../../src/runs/insertRuns.ts";
 import { registerSources } from "../../src/runs/registerSources.ts";
+import { sourceRuns } from "../../src/schema.ts";
 import { RunStore } from "../../src/runs/RunStore.ts";
 import {
   at,
@@ -49,4 +50,22 @@ test("counts how each source did since an instant, of both kinds of run", async 
 
 test("has no history without runs", async ({ db }) => {
   expect(await new RunStore(db).histories(at("10:00"))).toEqual(new Map());
+});
+
+test("saves an error that quotes a NUL character, which Postgres refuses", async ({
+  db,
+}) => {
+  await registerSources(db, ["site-a"]);
+  const run: SourceRun = {
+    sourceId: "site-a",
+    durationMs: 1,
+    status: "failed",
+    error: new Error('Unexpected "\0" in the page.'),
+  };
+
+  await insertRuns(db, [run], { kind: "events", ranAt: at("10:00") });
+
+  expect(await db.select().from(sourceRuns)).toMatchObject([
+    { error: 'Unexpected "" in the page.' },
+  ]);
 });

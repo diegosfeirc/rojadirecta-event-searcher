@@ -16,7 +16,8 @@ export const insertRuns = async (
     ranAt,
     ...(run.status === "ok"
       ? { accepted: run.accepted, discarded: run.discarded }
-      : { error: describeFailure(run.error) }),
+      : // Postgres refuses a text with a NUL character, which an error may quote.
+        { error: describeFailure(run.error).replaceAll("\0", "") }),
   }));
   for (const batch of inBatches(rows)) {
     await db.insert(sourceRuns).values(batch);
