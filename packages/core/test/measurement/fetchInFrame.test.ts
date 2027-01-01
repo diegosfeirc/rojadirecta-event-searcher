@@ -57,6 +57,20 @@ test("stops the download at the limit", async ({ site, page }) => {
   expect(sent).toBeLessThan(total);
 });
 
+test("knows that an answer as big as the limit is whole", async ({
+  site,
+  page,
+}) => {
+  site.serveHtml(PLAYER, htmlPage());
+  site.serve(FILE, { body: randomBytes(LIMITS.maxBytes) });
+  await page.goto(PLAYER);
+
+  const response = await fetchInFrame(page.mainFrame(), FILE, LIMITS);
+
+  expect(response.bytes).toHaveLength(LIMITS.maxBytes);
+  expect(response.truncated).toBe(false);
+});
+
 test("keeps what arrived when the time runs out", async ({ site, page }) => {
   site.serveHtml(PLAYER, htmlPage());
   site.serveWith(FILE, (_request, response) => {

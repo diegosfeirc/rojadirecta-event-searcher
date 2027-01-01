@@ -85,7 +85,8 @@ const download = async ({ url, maxBytes, timeoutMs, headers }: Download) => {
       firstByteAt ??= performance.now();
       chunks.push(chunk);
       size += chunk.length;
-      if (size >= maxBytes) {
+      // Only what goes past the limit tells that there was more.
+      if (size > maxBytes) {
         truncated = true;
         break;
       }
