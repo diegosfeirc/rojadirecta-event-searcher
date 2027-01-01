@@ -27,8 +27,8 @@ const FLYEMBED_TIME_ZONE = "Asia/Karachi";
 
 const SCHEMA_EVENT_SELECTOR = '[itemtype="http://schema.org/SportsEvent"]';
 
-/** An empty or wrong optional field does not drop the match. */
-const optionalText = z.string().trim().optional().catch(undefined);
+/** A blank field is the same as a missing one, and a wrong one does not drop the match. */
+const optionalText = z.string().trim().min(1).optional().catch(undefined);
 
 const flyembedMatchSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),

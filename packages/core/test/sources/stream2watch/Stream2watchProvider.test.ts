@@ -172,13 +172,19 @@ test("keeps an event whose optional fields are empty", async () => {
 test("a feed without a language has the one of its event", async () => {
   const provider = createProvider(
     answerWith(
-      buildItem({ locale: "es", substreams: [{ iframe: "https://b.test/" }] }),
+      buildItem({
+        locale: "es",
+        substreams: [
+          { iframe: "https://b.test/" },
+          { iframe: "https://c.test/", locale: "" },
+        ],
+      }),
     ),
   );
   const [event] = await provider.listEvents(WIDE_RANGE);
 
   const streams = event ? await provider.getStreams(event) : [];
-  expect(streams.map(({ language }) => language)).toEqual(["es", "es"]);
+  expect(streams.map(({ language }) => language)).toEqual(["es", "es", "es"]);
 });
 
 test("leaves out a category that is always on, even if its items do not say it", async () => {

@@ -92,6 +92,7 @@ test("gives every link of a match, even if the feed leaves some fields empty", a
         iframe1: "https://b.test/",
         streams: [
           { link: null, url: "https://c.test/", language: null },
+          { link: " ", url: "https://f.test/", language: "" },
           { link: "https://d.test/", url: "https://e.test/", language: "es" },
         ],
       }),
@@ -104,6 +105,7 @@ test("gives every link of a match, even if the feed leaves some fields empty", a
     ["https://a.test/", undefined],
     ["https://b.test/", undefined],
     ["https://c.test/", undefined],
+    ["https://f.test/", undefined],
     ["https://d.test/", "es"],
   ]);
 });

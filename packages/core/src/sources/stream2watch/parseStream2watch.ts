@@ -9,8 +9,8 @@ import { splitTeams } from "../../scraping/sourceTitles.ts";
 
 export const STREAM2WATCH_SOURCE_ID = "stream2watch";
 
-/** An empty or wrong optional field does not drop the event. */
-const optionalText = z.string().trim().optional().catch(undefined);
+/** A blank field is the same as a missing one, and a wrong one does not drop the event. */
+const optionalText = z.string().trim().min(1).optional().catch(undefined);
 
 const ppvSubstreamSchema = z.object({
   iframe: optionalText,
