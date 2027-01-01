@@ -25,10 +25,12 @@ const matchSchema = z.object({
     watch_time: z.string().trim(),
     embeds: z.object({
       data: z.array(
-        z.object({
-          idioma: z.string().optional().catch(undefined),
-          attributes: z.object({ embed_iframe: z.string() }),
-        }),
+        z
+          .object({
+            idioma: z.string().optional().catch(undefined),
+            attributes: z.object({ embed_iframe: z.string().optional() }),
+          })
+          .catch({ attributes: {} }), // a link that cannot be read is left out
       ),
     }),
   }),
@@ -81,5 +83,6 @@ export const parseTarjetarojatv = (
       })),
     });
   }
-  return builder.build();
+  // Seen on 2027-01-01: between one day and the next, the file has no matches.
+  return builder.build({ canBeEmpty: payload.data.length === 0 });
 };

@@ -12,10 +12,9 @@ export const STREAM2WATCH_SOURCE_ID = "stream2watch";
 /** A blank field is the same as a missing one, and a wrong one does not drop the event. */
 const optionalText = z.string().trim().min(1).optional().catch(undefined);
 
-const ppvSubstreamSchema = z.object({
-  iframe: optionalText,
-  locale: optionalText,
-});
+const ppvSubstreamSchema = z
+  .object({ iframe: optionalText, locale: optionalText })
+  .catch({}); // a feed that cannot be read is left out
 
 const ppvFlagSchema = z.union([z.boolean(), z.number()]);
 

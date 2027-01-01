@@ -61,7 +61,7 @@ export const parseTiroalpalo = (
       ?.replace(/-/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
     // The last part of the path is the match, and a team can be called `Motor`.
-    const sections = href.split("/").slice(0, -1).join(" ");
+    const sections = href.replace(/\/+$/, "").split("/").slice(0, -1).join(" ");
 
     builder.add({
       title,

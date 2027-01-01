@@ -107,12 +107,13 @@ test("takes the title of the description when the event has no teams", async () 
 
 test("keeps a match whose optional fields are empty", async () => {
   const embed = { idioma: null, attributes: { embed_iframe: "/embed/1" } };
+  const broken = { attributes: { embed_iframe: null } };
   const provider = createProvider(
     fileWith(
       buildMatch({
         home_team: null,
         away_team: null,
-        embeds: { data: [embed] },
+        embeds: { data: [null, broken, embed] },
       }),
     ),
   );
@@ -130,6 +131,13 @@ test("uses the other id when a match has no match_id", async () => {
   expect(events.map(({ id }) => id)).toEqual(["tarjetarojatv:7"]);
 });
 
+// The file is like this for some hours, between one day and the next.
+test("is empty when the file has no matches", async () => {
+  const provider = createProvider(fileWith());
+
+  expect(await provider.listEvents(WIDE_RANGE)).toEqual([]);
+});
+
 test("skips an invalid match and keeps the others", async () => {
   const events = await createProvider(
     fileWith(
@@ -143,7 +151,6 @@ test("skips an invalid match and keeps the others", async () => {
 });
 
 test.each([
-  ["no matches", fileWith()],
   ["only invalid matches", fileWith({}, null)],
   ["another payload", JSON.stringify({ error: "limit" })],
   ["a web page instead of the file", PAGE],

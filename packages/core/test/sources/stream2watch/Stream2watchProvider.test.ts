@@ -175,6 +175,7 @@ test("a feed without a language has the one of its event", async () => {
       buildItem({
         locale: "es",
         substreams: [
+          null,
           { iframe: "https://b.test/" },
           { iframe: "https://c.test/", locale: "" },
         ],

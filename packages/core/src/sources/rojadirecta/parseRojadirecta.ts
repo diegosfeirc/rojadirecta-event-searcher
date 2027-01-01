@@ -41,11 +41,13 @@ const flyembedMatchSchema = z.object({
   iframe1: optionalText,
   streams: z
     .array(
-      z.object({
-        link: optionalText,
-        url: optionalText,
-        language: optionalText,
-      }),
+      z
+        .object({
+          link: optionalText,
+          url: optionalText,
+          language: optionalText,
+        })
+        .catch({}), // a link that cannot be read is left out
     )
     .catch([]),
 });

@@ -90,14 +90,17 @@ test("a match that started before midnight is of yesterday", async () => {
   expect(event?.startsAt.toISOString()).toBe("2026-12-31T22:30:00.000Z");
 });
 
-test("reads the sport from the sections of the link, not from the match", async () => {
-  const [event] = await createProvider(
-    listWith("Sheffield - Motor (20:00)", "/futbol/copa/sheffield-boxing"),
-    "2026-12-31T12:00:00Z",
-  ).listEvents(WIDE_RANGE);
+test.each(["/futbol/copa/sheffield-boxing", "/futbol/copa/sheffield-boxing/"])(
+  "reads the sport from the sections of %s, not from the match",
+  async (href) => {
+    const [event] = await createProvider(
+      listWith("Sheffield - Motor (20:00)", href),
+      "2026-12-31T12:00:00Z",
+    ).listEvents(WIDE_RANGE);
 
-  expect(event?.sport).toBe("football");
-});
+    expect(event?.sport).toBe("football");
+  },
+);
 
 test.each([
   ["no list", "<html><body>blocked</body></html>"],
