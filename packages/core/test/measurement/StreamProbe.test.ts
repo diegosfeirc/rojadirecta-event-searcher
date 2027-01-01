@@ -289,7 +289,7 @@ test("does not take an error page with status 200 for a segment", async ({
   );
   serveText(site, `${CDN}1080.m3u8`, hlsPlaylist(["error.ts"]));
   serveText(site, `${CDN}720.m3u8`, hlsPlaylist(["good.ts"]));
-  site.serveHtml(`${CDN}error.ts`, htmlPage("<p>not here</p>"));
+  site.serveHtml(`${CDN}error.ts`, `<!-- v2 -->${htmlPage("not here")}`);
   site.serve(`${CDN}good.ts`, { type: "video/mp2t", body: SEGMENT_720P });
 
   expect(await probe(site)).toMatchObject({ status: "live", quality: 720 });
@@ -579,6 +579,25 @@ test.for([
     });
   },
 );
+
+test("measures a playlist by itself that is only missing the first time", async ({
+  site,
+}) => {
+  let reads = 0;
+  site.serveWith(PLAYLIST, (_request, response) => {
+    reads += 1;
+    response
+      .writeHead(reads === 1 ? 404 : 200, {
+        "access-control-allow-origin": "*",
+      })
+      .end(hlsPlaylist(["1.ts"]));
+  });
+  site.serve(`${CDN}1.ts`, { body: SEGMENT_720P });
+
+  expect(await probe(site, {}, { url: PLAYLIST, type: "m3u8" })).toMatchObject({
+    status: "live",
+  });
+});
 
 test("ends with the reason of its signal", async ({ site }) => {
   site.serveWith(EVENT, () => undefined);

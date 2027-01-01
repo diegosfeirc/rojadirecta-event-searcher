@@ -245,19 +245,19 @@ export class StreamProbe {
     const { url } = this.stream;
     const frame = this.page.mainFrame();
     try {
-      const response = await this.fetchPlaylist(frame, url);
+      let response = await this.fetchPlaylist(frame, url);
       if (isMissing(response.status)) {
-        await this.askAgain(url, frame);
-        if (this.missing.has(url)) {
-          this.finished.resolve({
-            status: "gone",
-            reason: `the playlist answered ${response.status}`,
-          });
-        }
-      } else {
-        const manifest = readManifest(response);
-        await this.examine({ url, manifest, frame });
+        response = await this.fetchPlaylist(frame, url);
       }
+      if (isMissing(response.status)) {
+        this.finished.resolve({
+          status: "gone",
+          reason: `the playlist answered ${response.status}`,
+        });
+        return;
+      }
+      const manifest = readManifest(response);
+      await this.examine({ url, manifest, frame });
     } catch (error) {
       this.lastFailure = describeFailure(error);
     }
@@ -446,7 +446,7 @@ const isOk = (status: number): boolean => status >= 200 && status < 300;
  * serve good segments as `text/html`.
  */
 const isWebPage = (bytes: Uint8Array): boolean =>
-  /^\s*<(?:!doctype|html|\?xml)/i.test(
+  /^\s*<(?:!doctype|!--|html|\?xml)/i.test(
     new TextDecoder().decode(bytes.subarray(0, 256)),
   );
 
