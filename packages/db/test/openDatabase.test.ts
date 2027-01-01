@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { LocalServer } from "../src/local/LocalServer.ts";
 import { EventStore } from "../src/events/EventStore.ts";
 import { openDatabase } from "../src/openDatabase.ts";
 import { runMigrations } from "../src/runMigrations.ts";
@@ -38,4 +39,18 @@ test("migrates twice, saves and reads by the network", async ({ url }) => {
   } finally {
     await close();
   }
+});
+
+test("tells that an idle connection was lost, and does not end the process", async () => {
+  const server = await LocalServer.start({ port: 0 });
+  const lost = Promise.withResolvers<Error>();
+  const { db, close } = openDatabase(server.url, {
+    onConnectionLost: lost.resolve,
+  });
+  await db.execute("SELECT 1");
+
+  await server.stop();
+
+  expect(await lost.promise).toBeInstanceOf(Error);
+  await close();
 });

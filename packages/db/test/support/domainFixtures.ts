@@ -22,8 +22,8 @@ export const refs = (...ids: [string, ...string[]]): SportsEvent["sources"] =>
   ids.map(toReference) as SportsEvent["sources"];
 
 const toReference = (id: string): SourceReference => {
-  const [sourceId = "", externalId = ""] = id.split(":");
-  return { sourceId, externalId };
+  const colon = id.indexOf(":"); // the external id may have more of them
+  return { sourceId: id.slice(0, colon), externalId: id.slice(colon + 1) };
 };
 
 /** A valid match; each test replaces only the fields it is about. */

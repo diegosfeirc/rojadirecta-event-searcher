@@ -1,9 +1,10 @@
 import type { SourceRun, SportsEvent, Stream } from "@event-searcher/core";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
 import { EventStore } from "../../src/events/EventStore.ts";
 import {
   events,
+  eventSources,
   sourceRuns,
   streams,
   type Database,
@@ -253,6 +254,85 @@ describe("save", () => {
     ).toMatchObject({ sourceId: "site-a", language: "es", quality: 720 });
   });
 
+  test("keeps the oldest of two merged events, whatever their ids are", async ({
+    db,
+  }) => {
+    const runs = [okRun("site-a"), okRun("site-b")];
+    for (const older of [0, 1]) {
+      await db.delete(events);
+      await save(
+        db,
+        [
+          buildEvent(),
+          buildEvent({ startsAt: at("17:00"), sources: refs("site-b:1") }),
+        ],
+        runs,
+      );
+      const ids = (await new EventStore(db).list(DAY)).map(({ id }) => id);
+      const oldest = ids.sort()[older]!;
+      await db
+        .update(events)
+        .set({ createdAt: at("11:00") })
+        .where(eq(events.id, oldest));
+
+      await save(
+        db,
+        [buildEvent({ sources: refs("site-a:1", "site-b:1") })],
+        runs,
+      );
+
+      expect((await onlyEvent(db)).id).toBe(oldest);
+    }
+  });
+
+  test("moves only the streams whose source stays, and the newest data of each URL", async ({
+    db,
+  }) => {
+    const runs = ["site-a", "site-b", "site-c", "site-d"].map((id) =>
+      okRun(id),
+    );
+    await save(
+      db,
+      [
+        buildEvent(),
+        buildEvent({
+          startsAt: at("17:00"),
+          sources: refs("site-b:1", "site-d:1"),
+        }),
+        buildEvent({ startsAt: at("19:00"), sources: refs("site-c:1") }),
+      ],
+      runs,
+    );
+    const [stays, second, third] = await new EventStore(db).list(DAY);
+    await db
+      .update(events)
+      .set({ createdAt: at("11:00") })
+      .where(eq(events.id, stays!.id));
+    await addStreams(db, second!.id, [
+      buildStream({ url: SHARED, sourceId: "site-b", quality: 360 }),
+      buildStream({ url: A, sourceId: "site-d" }),
+    ]);
+    await addStreams(db, third!.id, [
+      buildStream({ url: SHARED, sourceId: "site-c", quality: 1080 }),
+    ]);
+    await db
+      .update(streams)
+      .set({ updatedAt: at("12:30") })
+      .where(eq(streams.eventId, third!.id));
+
+    // site-d answers without the match, so its reference is withdrawn.
+    await save(
+      db,
+      [buildEvent({ sources: refs("site-a:1", "site-b:1", "site-c:1") })],
+      runs,
+    );
+
+    expect((await onlyEvent(db)).id).toBe(stays!.id);
+    expect(await db.select().from(streams)).toMatchObject([
+      { url: SHARED, sourceId: "site-c", quality: 1080 },
+    ]);
+  });
+
   test("merges three stored events that share a URL", async ({ db }) => {
     const far = ["15:00", "17:00", "19:00"].map((time, index) =>
       buildEvent({
@@ -342,6 +422,48 @@ describe("save", () => {
     expect(await db.$count(streams)).toBe(1);
   });
 
+  test("withdraws a match of the range that starts far from everything in the answer", async ({
+    db,
+  }) => {
+    const evening = buildOtherEvent({ startsAt: at("20:00") });
+    await save(db, [buildEvent(), evening], [okRun("site-a")]);
+
+    expect(await save(db, [evening], [okRun("site-a")])).toMatchObject({
+      withdrawn: 1,
+    });
+  });
+
+  test("recognizes a match that starts just before the range", async ({
+    db,
+  }) => {
+    await save(db, [buildEvent()], [okRun("site-a")]);
+    const { id } = await onlyEvent(db);
+
+    await save(
+      db,
+      [buildEvent({ startsAt: at("15:15"), sources: refs("site-b:1") })],
+      [failedRun("site-a"), okRun("site-b")],
+      { range: { from: at("15:10"), to: DAY.to } },
+    );
+
+    expect(await onlyEvent(db)).toMatchObject({
+      id,
+      sources: refs("site-a:1", "site-b:1"),
+    });
+  });
+
+  test("saves the longest reference that the domain takes", async ({ db }) => {
+    // Three bytes each and never the same, because Postgres compresses a pattern.
+    const externalId = Array.from({ length: 600 }, () =>
+      String.fromCharCode(0x4e00 + Math.floor(Math.random() * 20_000)),
+    ).join("");
+    const event = buildEvent({ sources: [{ sourceId: "site-a", externalId }] });
+
+    await save(db, [event], [okRun("site-a")]);
+
+    expect((await onlyEvent(db)).sources).toEqual(event.sources);
+  });
+
   test("keeps everything after an outage of every source", async ({ db }) => {
     await save(db, [buildEvent()], [okRun("site-a")]);
     const before = await readRows(db);
@@ -395,6 +517,28 @@ describe("reading", () => {
 
     expect(found).toStrictEqual({ ...event, id: found.id });
     expect(await new EventStore(db).find(found.id)).toStrictEqual(found);
+  });
+
+  test("gives the references in the order that was saved, whatever the one of the rows", async ({
+    db,
+  }) => {
+    const sources = refs("site-a:1", "site-b:1", "site-c:1");
+    await save(db, [buildEvent({ sources })], [okRun("site-a")]);
+    await db.update(eventSources).set({ position: 10 });
+    for (const [position, sourceId] of [
+      [2, "site-a"],
+      [0, "site-b"],
+      [1, "site-c"],
+    ] as const) {
+      await db
+        .update(eventSources)
+        .set({ position })
+        .where(eq(eventSources.sourceId, sourceId));
+    }
+
+    expect((await onlyEvent(db)).sources).toEqual(
+      refs("site-b:1", "site-c:1", "site-a:1"),
+    );
   });
 
   test("leaves out what was never known", async ({ db }) => {
