@@ -33,7 +33,12 @@ type PpvStreamItem = z.infer<typeof ppvStreamItemSchema>;
 /** Strict, because the API answers `success: false` when it fails. The items are checked one by one. */
 const ppvPayloadSchema = z.object({
   success: z.literal(true),
-  streams: z.array(z.object({ streams: z.array(z.unknown()) })),
+  streams: z.array(
+    z.object({
+      always_live: ppvFlagSchema.optional(),
+      streams: z.array(z.unknown()),
+    }),
+  ),
 });
 
 /**
@@ -84,11 +89,14 @@ export const parseStream2watch = (
     baseUrl: response.url,
   });
 
-  for (const candidate of payload.streams.flatMap(({ streams }) => streams)) {
+  const candidates = payload.streams.flatMap(({ always_live, streams }) =>
+    streams.map((candidate) => ({ candidate, isChannel: always_live })),
+  );
+  for (const { candidate, isChannel } of candidates) {
     const { data: item } = ppvStreamItemSchema.safeParse(candidate);
     if (!item) {
       builder.addUnreadable();
-    } else if (item.always_live) {
+    } else if (isChannel || item.always_live) {
       builder.ignore(); // a channel, not an event: its start means nothing
     } else {
       const sport = readSport(item);

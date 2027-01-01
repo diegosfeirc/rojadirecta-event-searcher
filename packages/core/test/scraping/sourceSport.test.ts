@@ -11,6 +11,7 @@ test.each<[string, Sport]>([
   ["Futsal", "other"],
   ["Baloncesto", "basketball"],
   ["NHL Hockey", "ice-hockey"],
+  ["NCAA Baseball", "baseball"],
   ["Motorsports", "motorsport"],
   ["Motor Sports", "motorsport"],
   ["NASCAR Cup Series", "motorsport"],

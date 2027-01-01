@@ -156,6 +156,22 @@ test.each([
   );
 });
 
+test("leaves out a category that is always on, even if its items do not say it", async () => {
+  const provider = createProvider(
+    JSON.stringify({
+      success: true,
+      streams: [
+        {
+          always_live: true,
+          streams: [buildItem({ always_live: undefined })],
+        },
+      ],
+    }),
+  );
+
+  expect(await provider.listEvents(WIDE_RANGE)).toEqual([]);
+});
+
 test("skips an invalid item and keeps the others", async () => {
   const provider = createProvider(
     answerWith(buildItem({ name: "" }), null, buildItem({ id: 2 })),

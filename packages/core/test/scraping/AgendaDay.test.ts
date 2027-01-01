@@ -40,6 +40,13 @@ test.each(["", "soon", "25:00", "9.30"])("gives nothing for %j", (clock) => {
   expect(startsOf("2026-12-29", [clock])).toStrictEqual([undefined]);
 });
 
+test("a time that does not exist moves no other row", () => {
+  expect(startsOf("2026-12-29", ["25:00", "09:00"])).toStrictEqual([
+    undefined,
+    "2026-12-29T12:00:00.000Z",
+  ]);
+});
+
 test("gives nothing in a day that does not exist", () => {
   expect(startsOf("2026-02-31", ["15:00"])).toStrictEqual([undefined]);
 });

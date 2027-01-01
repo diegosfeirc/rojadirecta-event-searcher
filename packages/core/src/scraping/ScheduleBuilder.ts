@@ -21,7 +21,7 @@ export interface ScheduleLink {
 
 /** One event as a site lists it. */
 export interface ScheduleRow {
-  /** The id of the event in the site. Leave it out when the site has none. */
+  /** The id of the event in the site. Leave it out, or blank, when the site has none. */
   externalId?: string;
   title: string;
   sport: Sport;
@@ -154,9 +154,11 @@ export class ScheduleBuilder {
     title: string,
     startsAt: Date,
   ): Listing {
+    const ownId = cleanText(externalId ?? "");
     const id =
-      externalId ??
-      `${slugOf(title) || "event"}-${sport}-${localDay(startsAt, this.timeZone)}`;
+      ownId === ""
+        ? `${slugOf(title) || "event"}-${sport}-${localDay(startsAt, this.timeZone)}`
+        : ownId;
     const ref = { sourceId: this.sourceId, externalId: id };
     const cleanLeague = cleanText(league ?? "");
     return {

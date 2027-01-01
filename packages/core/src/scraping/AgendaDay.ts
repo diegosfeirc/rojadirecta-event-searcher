@@ -27,18 +27,20 @@ export class AgendaDay {
     const match = /^(\d{1,2}):(\d{2})$/.exec(clock);
     if (!match) return undefined;
     const minutes = Number(match[1]) * 60 + Number(match[2]);
-    if (this.previousMinutes - minutes > HALF_DAY_MINUTES) {
-      this.isNextDay = true;
-    }
-    this.previousMinutes = minutes;
+    const isNextDay =
+      this.isNextDay || this.previousMinutes - minutes > HALF_DAY_MINUTES;
     try {
       const date = Temporal.PlainDate.from(this.day).add({
-        days: this.isNextDay ? 1 : 0,
+        days: isNextDay ? 1 : 0,
       });
-      return parseSourceTime(
+      const start = parseSourceTime(
         `${date.toString()}T${clock.padStart(5, "0")}`,
         this.timeZone,
       );
+      // Only now: a time that does not exist must not move the next rows.
+      this.isNextDay = isNextDay;
+      this.previousMinutes = minutes;
+      return start;
     } catch (error) {
       // A time like 25:00: the builder counts that row as unreadable.
       if (error instanceof RangeError) return undefined;

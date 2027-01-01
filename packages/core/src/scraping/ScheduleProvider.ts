@@ -113,7 +113,11 @@ export abstract class ScheduleProvider implements SourceProvider {
         }),
       { fetcher: this.fetcher, signal, urlTimeoutMs: this.urlTimeoutMs },
     );
-    this.lastRead = { schedule, at: now.getTime() };
+    const at = now.getTime();
+    // A slow answer must not replace the one of a read that started later.
+    if (!this.lastRead || this.lastRead.at <= at) {
+      this.lastRead = { schedule, at };
+    }
     return schedule;
   }
 }

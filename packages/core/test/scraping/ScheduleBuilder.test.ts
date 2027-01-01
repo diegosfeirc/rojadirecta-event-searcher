@@ -104,6 +104,10 @@ test("prefers the id of the site", () => {
   expect(idsOf([buildRow({ externalId: "34310" })])).toEqual([["34310"]]);
 });
 
+test.each(["", "  "])("builds an id when the one of the site is %j", (id) => {
+  expect(idsOf([buildRow({ externalId: id })])).toEqual(idsOf([buildRow()]));
+});
+
 test("a repeated row is one event with every distinct link", () => {
   const { events, streamsByEventId } = buildSchedule([
     buildRow({ links: [{ url: "/1" }, { url: "/2" }] }),

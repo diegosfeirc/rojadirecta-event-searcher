@@ -117,6 +117,24 @@ test("finds the streams after the site corrects the start", async () => {
   expect(await provider.getStreams(event)).toHaveLength(1);
 });
 
+test("a slow answer does not replace a newer one", async () => {
+  const { provider, site, clock, fetcher, listOne } = createSite();
+  const slow = Promise.withResolvers<PageResponse>();
+  const url = "https://example.test/";
+  const oldBody = new TextEncoder().encode("2026-12-30T20:00:00Z");
+  fetcher.mockReturnValueOnce(slow.promise);
+
+  const oldList = provider.listEvents(RANGE);
+  clock.now = new Date(clock.now.getTime() + 1_000);
+  site.body = START;
+  const event = await listOne();
+  slow.resolve({ url, body: oldBody });
+  await oldList;
+
+  expect(await provider.getStreams(event)).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
 test("does not remember a failure", async () => {
   const { provider, site, listOne } = createSite();
   const event = await listOne();

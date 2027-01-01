@@ -19,7 +19,6 @@ const SPORT_RULES: readonly [RegExp, Sport][] = [
     /\b(?:basketball|baloncesto|basquetbol|basquet|basket|w?nba|ncaa[bmw]|euroleague|euroliga)\b/,
     "basketball",
   ],
-  [/\bncaa\b/, "other"], // it says nothing without the name of the sport
   [/\b(?:baseball|beisbol|mlb)\b/, "baseball"],
   [/\b(?:box|boxing|boxeo)\b/, "boxing"],
   [/\b(?:mma|ufc|combat|combate|fight)\b/, "mma"],
@@ -32,6 +31,7 @@ const SPORT_RULES: readonly [RegExp, Sport][] = [
     /\b(?:motor ?sports?|automovilismo|formula ?1|f1|motogp|moto ?2|moto ?3|nascar)\b/,
     "motorsport",
   ],
+  [/\bncaa\b/, "other"], // it says nothing without the name of the sport
 ];
 
 const FOOTBALL = /\b(?:football|futbol|soccer)\b/;
