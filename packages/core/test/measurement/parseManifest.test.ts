@@ -122,28 +122,21 @@ data:video/mp2t;base64,AAAA`,
   });
 });
 
+// What it reads from an MPD is tested in parseDash.test.ts.
 describe("DASH", () => {
-  test("reads the video of a live MPD, and does not take it for one that ended", () => {
+  test("gives the variants of a live MPD as the ones of a master", () => {
     const manifest = parseManifest(mpd(), MPD_URL);
 
-    expect(manifest?.kind).toBe("master");
+    expect(manifest).toMatchObject({ kind: "master", playlistUrls: [] });
     expect(
-      manifest?.variants.map(({ id, height, bandwidth, playlistUrl }) => ({
-        id,
+      manifest?.variants.map(({ height, playlist }) => [
         height,
-        bandwidth,
-        playlistUrl,
-      })),
+        playlist?.ended,
+      ]),
     ).toEqual([
-      { id: "v720", height: 720, bandwidth: 720_000, playlistUrl: MPD_URL },
-      { id: "v1080", height: 1080, bandwidth: 1_080_000, playlistUrl: MPD_URL },
+      [720, false],
+      [1080, false],
     ]);
-    const playlist = manifest?.variants[0]?.playlist;
-    expect(playlist?.ended).toBe(false);
-    expect(playlist?.segments).toHaveLength(5);
-    expect(playlist?.segments.at(-1)).toEqual({
-      url: "http://cdn.test/live/v720-11.m4s",
-    });
   });
 
   test("tells that a static MPD ended", () => {
@@ -155,24 +148,17 @@ describe("DASH", () => {
     ]);
   });
 
-  test.each([
-    ["no window", ""],
-    ["a window of centuries", `timeShiftBufferDepth="P900Y"`],
-  ])(
-    "lists only the last segments of a stream that began in 1970 with %s",
-    (_name, window) => {
-      const text = mpd({
-        attributes: window,
-        template: `<SegmentTemplate media="$Number$.m4s" duration="2" timescale="1" startNumber="1"/>`,
-      }).replace("2026-01-01T", "1970-01-01T");
+  test("leaves out a height that makes no sense", () => {
+    const text = mpd({ heights: [0] }).replace(
+      `bandwidth="0"`,
+      `bandwidth="x"`,
+    );
 
-      const segments = parseManifest(text, MPD_URL)?.variants[0]?.playlist
-        ?.segments;
-
-      expect(segments?.length).toBeGreaterThan(20);
-      expect(segments?.length).toBeLessThan(40);
-    },
-  );
+    expect(parseManifest(text, MPD_URL)?.variants[0]).toMatchObject({
+      height: undefined,
+      bandwidth: undefined,
+    });
+  });
 });
 
 test.each([

@@ -270,15 +270,15 @@ export class StreamProbe {
   /** Measures a manifest that the player asked for. Never rejects. */
   private async examine({ url, manifest, frame }: FoundManifest) {
     manifest.playlistUrls.forEach((listed) => this.listed.add(listed));
-    // A playlist without segments may have them the next time it is asked for.
-    if (this.tried.has(url) || this.listed.has(url) || isEmpty(manifest)) {
-      return;
-    }
+    if (this.tried.has(url) || this.listed.has(url)) return;
+    if (manifest.variants.length === 0) return;
     // Video ads are playlists too, but they end: the live one comes after them.
     if (manifest.variants.every(({ playlist }) => playlist?.ended)) {
       this.lastFailure = ENDED;
       return;
     }
+    // A playlist without segments may have them the next time it is asked for.
+    if (isEmpty(manifest)) return;
     this.tried.add(url);
 
     for (const variant of fromBestToWorst(manifest.variants)) {

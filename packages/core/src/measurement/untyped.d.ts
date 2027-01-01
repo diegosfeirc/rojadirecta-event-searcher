@@ -1,28 +1,4 @@
-// Neither library ships types. Only what this folder uses is declared, and as
-// loosely as it deserves: the values come from the manifest of a site.
-
-declare module "mpd-parser" {
-  export interface MpdSegment {
-    resolvedUri?: string;
-    byterange?: { offset: number; length: number };
-  }
-
-  export interface MpdPlaylist {
-    attributes: {
-      NAME?: string;
-      BANDWIDTH?: number;
-      RESOLUTION?: { height?: number };
-    };
-    /** Per playlist, because the one of the whole manifest is always true. */
-    endList: boolean;
-    segments?: MpdSegment[];
-  }
-
-  export function parse(
-    text: string,
-    options: { manifestUri: string },
-  ): { playlists?: MpdPlaylist[] };
-}
+// mux.js ships no types. Only what this folder uses is declared.
 
 declare module "mux.js" {
   interface MuxStream {

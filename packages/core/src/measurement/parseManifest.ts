@@ -1,5 +1,6 @@
 import { Parser } from "m3u8-parser";
-import { parse as parseMpd } from "mpd-parser";
+import { parseDash } from "./parseDash.ts";
+import { resolveUrl } from "./resolveUrl.ts";
 
 export interface Segment {
   url: string;
@@ -11,7 +12,7 @@ export interface Segment {
 export interface MediaPlaylist {
   /** Whether no more segments will come: an ad or a recording, not a live stream. */
   ended: boolean;
-  /** From the oldest to the newest. */
+  /** From the oldest to the newest. An MPD only gives the last ones. */
   segments: Segment[];
 }
 
@@ -35,9 +36,6 @@ export interface Manifest {
   playlistUrls: string[];
 }
 
-/** Enough to choose a segment from. See `limitWindow`. */
-const DASH_WINDOW = "PT1M";
-
 const AUDIO_CODEC = /^(?:mp4a|ac-3|ec-3|ac-4|opus|vorbis|flac)/i;
 
 /**
@@ -52,7 +50,7 @@ export const parseManifest = (
 ): Manifest | undefined => {
   try {
     if (/^\s*#EXTM3U/.test(text)) return parseHls(text, url);
-    if (/<MPD[\s>]/.test(text)) return parseDash(text, url);
+    if (/<MPD[\s>]/.test(text)) return readDash(text, url);
   } catch {
     // The parsers throw on what they cannot read.
   }
@@ -108,40 +106,14 @@ const parseHls = (text: string, url: string): Manifest => {
   };
 };
 
-const parseDash = (text: string, url: string): Manifest => {
-  const { playlists = [] } = parseMpd(limitWindow(text), { manifestUri: url });
-  return {
-    kind: "master",
-    // Only the video ones: the parser leaves audio and subtitles out of this list.
-    variants: playlists.map(({ attributes, endList, segments = [] }) => ({
-      id: attributes.NAME,
-      height: positive(attributes.RESOLUTION?.height),
-      bandwidth: positive(attributes.BANDWIDTH),
-      playlistUrl: url,
-      playlist: {
-        ended: endList,
-        segments: segments.flatMap(({ resolvedUri, byterange }) =>
-          toSegment(resolveUrl(resolvedUri, url), byterange),
-        ),
-      },
-    })),
-    playlistUrls: [],
-  };
+const readDash = (text: string, url: string): Manifest | undefined => {
+  const variants = parseDash(text, url)?.map((variant) => ({
+    ...variant,
+    height: positive(variant.height),
+    bandwidth: positive(variant.bandwidth),
+  }));
+  return variants && { kind: "master", variants, playlistUrls: [] };
 };
-
-/**
- * Makes a live MPD offer only its last minute. The parser lists every segment
- * since the start of the stream, and one that says it began in 1970 without a
- * window, which is valid, would exhaust the memory of the process.
- */
-const limitWindow = (text: string): string =>
-  text.replace(/<MPD\s[^>]*>/, (tag) =>
-    /\stype\s*=\s*["']dynamic["']/.test(tag)
-      ? tag
-          .replace(/\stimeShiftBufferDepth\s*=\s*(?:"[^"]*"|'[^']*')/, "")
-          .replace("<MPD", `<MPD timeShiftBufferDepth="${DASH_WINDOW}"`)
-      : tag,
-  );
 
 const hasOnlyAudio = (codecs: string | undefined): boolean =>
   codecs?.split(",").every((codec) => AUDIO_CODEC.test(codec.trim())) ?? false;
@@ -157,17 +129,6 @@ const toSegment = (
       ? { url, range: { offset: range.offset, length: range.length } }
       : { url },
   ];
-};
-
-const resolveUrl = (
-  uri: string | undefined,
-  base: string,
-): string | undefined => {
-  if (!uri) return undefined;
-  const url = URL.parse(uri, base);
-  return url !== null && ["http:", "https:"].includes(url.protocol)
-    ? url.href
-    : undefined;
 };
 
 /** The parsers give NaN or 0 for what a manifest leaves out or writes wrong. */

@@ -27,8 +27,8 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "fast-xml-parser": "^5.12.2",
     "m3u8-parser": "^7.2.1",
-    "mpd-parser": "^1.4.1",
     "mux.js": "^6.3.0",
     "p-limit": "^7.3.3",
     "playwright": "catalog:",
