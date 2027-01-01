@@ -43,8 +43,15 @@ export class SourceUnavailableError extends ScraperError {
   override name = "SourceUnavailableError";
   readonly url: string;
 
-  constructor(url: string, reason: string, options?: ErrorOptions) {
-    super(`Rojadirecta is unavailable at ${url}: ${reason}`, options);
+  constructor(
+    url: string,
+    reason: string,
+    options?: ErrorOptions & { sourceName?: string },
+  ) {
+    super(
+      `${options?.sourceName ?? "Rojadirecta"} is unavailable at ${url}: ${reason}`,
+      options,
+    );
     this.url = url;
   }
 }

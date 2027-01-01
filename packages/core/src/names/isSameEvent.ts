@@ -1,11 +1,11 @@
 import type { League } from "../dictionary/leagues.ts";
 import type { SportsEvent } from "../domain/SportsEvent.ts";
-import { isCertainlySameTeam, isSimilarTeam } from "../names/compareTeams.ts";
-import { eventMarks } from "../names/eventMarks.ts";
-import { findLeague } from "../names/normalizeLeague.ts";
-import { assertThreshold } from "../names/similarity.ts";
-import { teamDirectory, type TeamName } from "../names/TeamDirectory.ts";
-import { foldText } from "../names/words.ts";
+import { isCertainlySameTeam, isSimilarTeam } from "./compareTeams.ts";
+import { eventMarks } from "./eventMarks.ts";
+import { findLeague } from "./normalizeLeague.ts";
+import { assertThreshold } from "./similarity.ts";
+import { teamDirectory, type TeamName } from "./TeamDirectory.ts";
+import { foldText } from "./words.ts";
 
 /** Decides whether two events are the same match listed twice. */
 export type SameEventRule = (a: SportsEvent, b: SportsEvent) => boolean;

@@ -11,7 +11,13 @@ import tseslint from "typescript-eslint";
  * no unit has subfolders.
  */
 const coreLayers = [
-  [{ dir: "cli" }, { file: "browser.ts" }, { file: "index.ts" }], // entry points: nothing imports them
+  // Entry points: nothing imports them.
+  [
+    { dir: "cli" },
+    { file: "browser.ts" },
+    { file: "index.ts" },
+    { file: "providers.ts" },
+  ],
   [{ file: "config.ts" }], // only the entry points read it, the rest receives parameters
   [{ file: "watchEvent.ts" }],
   [{ file: "searchAndFindVideo.ts" }],
@@ -23,6 +29,7 @@ const coreLayers = [
     { dir: "streams" },
     { dir: "playback" },
   ],
+  [{ dir: "scraping" }],
   [{ dir: "chromium" }],
   [{ dir: "names" }],
   [{ dir: "dictionary" }],

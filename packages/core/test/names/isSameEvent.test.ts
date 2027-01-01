@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import {
   createSameEventRule,
   isSameEvent,
-} from "../../src/aggregator/isSameEvent.ts";
+} from "../../src/names/isSameEvent.ts";
 import type { Sport, SportsEvent } from "../../src/domain/SportsEvent.ts";
 import { buildEvent } from "../support/domainFixtures.ts";
 import {

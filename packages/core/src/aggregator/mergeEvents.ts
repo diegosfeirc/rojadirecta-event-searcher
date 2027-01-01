@@ -1,7 +1,7 @@
 import type { SourceReference } from "../domain/SourceReference.ts";
 import type { SportsEvent } from "../domain/SportsEvent.ts";
 import { findLeague } from "../names/normalizeLeague.ts";
-import { isSameEvent, type SameEventRule } from "./isSameEvent.ts";
+import { isSameEvent, type SameEventRule } from "../names/isSameEvent.ts";
 
 /** Listings of the same match. */
 interface EventGroup {

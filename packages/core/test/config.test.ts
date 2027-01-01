@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { environmentSchema, loadConfig } from "../src/config.ts";
+import {
+  DEFAULT_SOURCE_URLS,
+  environmentSchema,
+  KNOWN_SOURCES,
+  loadConfig,
+} from "../src/config.ts";
 import { ConfigError } from "../src/errors.ts";
 
 afterEach(() => {
@@ -32,6 +37,7 @@ test("uses the current behavior when nothing is set", () => {
     sources: ["rojadirecta"],
     sourceTimeoutMs: 30_000,
     sourceConcurrency: 4,
+    sourceUrls: DEFAULT_SOURCE_URLS,
   });
 });
 
@@ -53,9 +59,10 @@ test("converts every variable", () => {
       MINIMUM_QUALITY: "1080",
       LINK_TIMEOUT_MS: "5000",
       PLAY_TIMEOUT_MS: "20000",
-      SOURCES: "rojadirecta",
+      SOURCES: "rojadirecta,stream2watch",
       SOURCE_TIMEOUT_MS: "60000",
       SOURCE_CONCURRENCY: "8",
+      ROJADIRECTA_URLS: "https://a.example/, https://b.example/",
     }),
   ).toEqual({
     headless: true,
@@ -63,10 +70,22 @@ test("converts every variable", () => {
     minimumQuality: 1080,
     linkTimeoutMs: 5_000,
     playTimeoutMs: 20_000,
-    sources: ["rojadirecta"],
+    sources: ["rojadirecta", "stream2watch"],
     sourceTimeoutMs: 60_000,
     sourceConcurrency: 8,
+    sourceUrls: {
+      ...DEFAULT_SOURCE_URLS,
+      rojadirecta: ["https://a.example/", "https://b.example/"],
+    },
   });
+});
+
+test("accepts the scheme of a source URL in any case", () => {
+  const url = "HTTPS://example.test/";
+
+  expect(loadConfig({ ROJADIRECTA_URLS: url }).sourceUrls.rojadirecta).toEqual([
+    url,
+  ]);
 });
 
 test("reads only the environment it receives", () => {
@@ -85,6 +104,14 @@ test.each(["", "  "])("treats the value %j as not set", (blank) => {
     SOURCES: blank,
     SOURCE_TIMEOUT_MS: blank,
     SOURCE_CONCURRENCY: blank,
+    ROJADIRECTA_URLS: blank,
+    STREAM2WATCH_URLS: blank,
+    RUSTICOTV_URLS: blank,
+    FUTBOLPARATODOSTV_URLS: blank,
+    FUTBOLPARAPOBRES_URLS: blank,
+    TARJETAROJATV_URLS: blank,
+    BATMANSTREAM_URLS: blank,
+    TIROALPALO_URLS: blank,
   };
 
   expect(loadConfig(environment)).toEqual(loadConfig({}));
@@ -134,6 +161,10 @@ test.each([
   ["SOURCES", "rojadirecta,,rojadirecta"],
   ["SOURCES", "rojadirecta,"],
   ["SOURCES", ","],
+  ["ROJADIRECTA_URLS", "ftp://example.test/"],
+  ["ROJADIRECTA_URLS", "not-a-url"],
+  ["ROJADIRECTA_URLS", "https://a.test/,https://a.test/"],
+  ["ROJADIRECTA_URLS", "https://a.test/,"],
 ])("rejects %s=%j with a single problem about that variable", (name, value) => {
   const problems = problemsOf({ [name]: value });
 
@@ -174,7 +205,7 @@ test("reports every invalid variable in one error, in a fixed order", () => {
 test("explains each rule in words", () => {
   expect(problemsOf({ MINIMUM_QUALITY: "abc", SOURCES: "x" })).toEqual([
     "MINIMUM_QUALITY: must be a whole number, 1 or more",
-    "SOURCES: must list known sources (rojadirecta), separated by commas, without repeating any",
+    `SOURCES: must list known sources (${KNOWN_SOURCES.join(", ")}), separated by commas, without repeating any`,
   ]);
 });
 

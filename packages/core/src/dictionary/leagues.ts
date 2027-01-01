@@ -588,7 +588,13 @@ const basketballLeagues: readonly League[] = [
   {
     name: "NBA",
     country: "US",
-    aliases: ["NBA", "NBA Cup", "NBA Playoffs", "NBA Regular Season"],
+    aliases: [
+      "NBA",
+      "USA NBA",
+      "NBA Cup",
+      "NBA Playoffs",
+      "NBA Regular Season",
+    ],
   },
   {
     name: "NCAA",
@@ -646,12 +652,12 @@ export const leaguesBySport: Readonly<
     {
       name: "NFL",
       country: "US",
-      aliases: ["NFL", "NFL Playoffs", "NFL Regular Season"],
+      aliases: ["NFL", "USA NFL", "NFL Playoffs", "NFL Regular Season"],
     },
     {
       name: "NCAA",
       country: "US",
-      aliases: ["NCAA", "College Football", "NCAA Football"],
+      aliases: ["NCAA", "NCAAF", "College Football", "NCAA Football"],
     },
   ],
   baseball: [
@@ -671,7 +677,7 @@ export const leaguesBySport: Readonly<
     {
       name: "NHL",
       country: "US",
-      aliases: ["NHL", "NHL Playoffs", "NHL Regular Season"],
+      aliases: ["NHL", "NHL Hockey", "NHL Playoffs", "NHL Regular Season"],
     },
     {
       name: "Polska Hokej Liga",
