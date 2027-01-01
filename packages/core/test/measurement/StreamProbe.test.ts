@@ -477,6 +477,88 @@ test("does not know when the missing playlist cannot be asked for again", async 
   });
 });
 
+/** A page with a player whose only playlist is missing, and another iframe. */
+const serveWithAd = (site: LocalSite, adScript: string) => {
+  const ad = "http://ads.test/";
+  servePlayer(site, PLAYLIST);
+  site.serve(PLAYLIST, { status: 404 });
+  site.serveHtml(ad, htmlPage("", adScript));
+  site.serveHtml(
+    EVENT,
+    htmlPage(`<iframe src="${ad}"></iframe><iframe src="${PLAYER}"></iframe>`),
+  );
+};
+
+test.for([
+  ["is forbidden", { status: 403 }],
+  ["is broken", { status: 503, type: "text/html" }],
+  ["never answers", undefined],
+  ["fails", "cut"],
+] as const)(
+  "does not know when a playlist is missing but another request of the player %s",
+  async ([, answer], { site }) => {
+    const other = `${CDN}play?id=7`;
+    servePlayer(site, PLAYLIST, other);
+    site.serve(PLAYLIST, { status: 404 });
+    if (typeof answer === "object") site.serve(other, answer);
+    else {
+      site.serveWith(other, (_request, response) => {
+        if (answer === "cut") response.destroy();
+      });
+    }
+
+    expect(await probeUntil(site, PLAYLIST, PLAYLIST, other)).toMatchObject({
+      status: "unknown",
+    });
+  },
+);
+
+test("is gone when the other requests of the player are of something else", async ({
+  site,
+}) => {
+  const texts = `${CDN}texts`;
+  const counter = `${CDN}counter`;
+  const config = `${CDN}config`;
+  servePlayer(site, PLAYLIST, texts, counter, config);
+  site.serve(PLAYLIST, { status: 404 });
+  site.serve(texts, { type: "text/plain", body: "hello" });
+  site.serve(counter, { status: 503, type: "application/json", body: "{}" });
+  site.serve(config, { status: 404 });
+
+  expect(
+    await probeUntil(site, PLAYLIST, PLAYLIST, texts, counter, config),
+  ).toMatchObject({ status: "gone" });
+});
+
+test("is gone when only the requests of an ad fail", async ({ site }) => {
+  const broken = "http://ads.test/broken";
+  const silent = "http://ads.test/silent";
+  serveWithAd(site, `fetch("${broken}"); fetch("${silent}");`);
+  site.serve(broken, { status: 503 });
+  site.serveWith(silent, () => undefined);
+
+  expect(
+    await probeUntil(site, PLAYLIST, PLAYLIST, broken, silent),
+  ).toMatchObject({ status: "gone" });
+});
+
+test("does not know when a playlist is missing but a video arrives, in any frame", async ({
+  site,
+}) => {
+  const video = "http://ads.test/video";
+  serveWithAd(
+    site,
+    `const video = document.createElement("video");
+    video.src = "${video}";
+    video.load();`,
+  );
+  site.serve(video, { type: "video/mp4", body: "video" });
+
+  expect(await probeUntil(site, PLAYLIST, PLAYLIST, video)).toMatchObject({
+    status: "unknown",
+  });
+});
+
 test.for([403, 503])(
   "does not know when the page answers %i, and ends at once",
   async (status, { site }) => {

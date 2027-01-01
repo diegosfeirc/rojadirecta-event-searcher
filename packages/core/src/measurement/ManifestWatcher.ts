@@ -41,13 +41,21 @@ export class ManifestWatcher {
   private readonly page: Page;
   private readonly listener: ManifestListener;
   private readonly requested = new Set<string>();
-  private sawMissing = false;
   private sawAnother = false;
+  private sawMedia = false;
+  /** Frames where a manifest answered 404 or 410. */
+  private readonly missingIn = new Set<Frame>();
+  /** Requests of players that could be for a playlist, and did not say it is missing. */
+  private readonly doubts = new Map<Request, Frame>();
   private stopped = false;
 
   private readonly onRequest = (request: Request) => {
     const url = firstUrl(request);
     if (hasPath(url, MANIFEST_PATH)) this.requested.add(url);
+    else if (["xhr", "fetch"].includes(request.resourceType())) {
+      const frame = frameOf(request);
+      if (frame) this.doubts.set(request, frame);
+    }
   };
   private readonly onResponse = (response: Response) => {
     this.read(response).catch(() => undefined); // its frame or the page is gone
@@ -64,11 +72,18 @@ export class ManifestWatcher {
   }
 
   /**
-   * Whether a manifest answered 404 or 410 and none answered anything else,
-   * not even the same one when it was asked for again.
+   * Whether the manifests that answered are all missing, and nothing hints that
+   * the player uses something else: a video that did arrive, or a request that
+   * failed or is still waiting. Of those requests, only the ones of a frame with
+   * a missing manifest count, because the iframes of ads fail all the time.
    */
   get sawOnlyMissing(): boolean {
-    return this.sawMissing && !this.sawAnother;
+    return (
+      this.missingIn.size > 0 &&
+      !this.sawAnother &&
+      !this.sawMedia &&
+      ![...this.doubts.values()].some((frame) => this.missingIn.has(frame))
+    );
   }
 
   start(): void {
@@ -84,22 +99,33 @@ export class ManifestWatcher {
 
   private async read(response: Response): Promise<void> {
     const request = response.request();
+    const status = response.status();
+    const isRedirect = status >= 300 && status < 400;
+    const isDeclared = declaresManifest(response);
+    const isCandidate = isDeclared || mayBeManifest(response);
+    // What follows a redirect is another request, with its own doubt.
+    if (isRedirect || isMissing(status) || !isCandidate) {
+      this.doubts.delete(request);
+    }
+    if (isRedirect) return;
+    if (request.resourceType() === "media" && response.ok()) {
+      this.sawMedia = true;
+    }
+
     const url = firstUrl(request);
     const frame = response.frame();
-    const isDeclared = declaresManifest(response);
-    const status = response.status();
-    if (status >= 300 && status < 400) return; // the answer comes after it
     if (isDeclared && isMissing(status)) {
-      this.sawMissing = true;
+      this.missingIn.add(frame);
       this.requested.add(url);
       this.listener.onMissing(url, frame);
       return;
     }
     if (isDeclared) this.sawAnother = true;
-    if (!response.ok() || !(isDeclared || mayBeManifest(response))) return;
+    if (!response.ok() || !isCandidate) return;
 
     if (declaredBytes(response) > MAX_MANIFEST_BYTES) return;
     const body = await response.body();
+    this.doubts.delete(request); // what it says decides from here on
     if (body.length > MAX_MANIFEST_BYTES) return;
     const manifest = parseManifest(body.toString("utf8"), response.url());
     if (!manifest || this.stopped) return;
@@ -133,6 +159,15 @@ const contentType = (response: Response): string =>
 
 const hasPath = (url: string, pattern: RegExp): boolean =>
   pattern.test(URL.parse(url)?.pathname ?? "");
+
+/** Undefined for a request that no frame made. */
+const frameOf = (request: Request): Frame | undefined => {
+  try {
+    return request.frame();
+  } catch {
+    return undefined;
+  }
+};
 
 /** The URL before any redirect. */
 const firstUrl = (request: Request): string => {
