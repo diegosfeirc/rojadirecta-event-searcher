@@ -1,5 +1,9 @@
 import type { Frame, Page, Request, Response } from "playwright";
-import { parseManifest, type Manifest } from "./parseManifest.ts";
+import {
+  MAX_MANIFEST_BYTES,
+  parseManifest,
+  type Manifest,
+} from "./parseManifest.ts";
 
 /** A response bigger than this is not a playlist, unless it says it is one. */
 const MAX_UNDECLARED_BYTES = 1024 * 1024;
@@ -94,8 +98,10 @@ export class ManifestWatcher {
     if (isDeclared) this.sawAnother = true;
     if (!response.ok() || !(isDeclared || mayBeManifest(response))) return;
 
-    const text = (await response.body()).toString("utf8");
-    const manifest = parseManifest(text, response.url());
+    if (declaredBytes(response) > MAX_MANIFEST_BYTES) return;
+    const body = await response.body();
+    if (body.length > MAX_MANIFEST_BYTES) return;
+    const manifest = parseManifest(body.toString("utf8"), response.url());
     if (!manifest || this.stopped) return;
     this.sawAnother = true;
     this.requested.add(url);
@@ -114,9 +120,13 @@ const mayBeManifest = (response: Response): boolean => {
     PLAYER_REQUESTS.has(response.request().resourceType()) &&
     (type === "" || type.startsWith("text/")) &&
     !hasPath(response.url(), SEGMENT_PATH) &&
-    !(Number(response.headers()["content-length"]) > MAX_UNDECLARED_BYTES)
+    declaredBytes(response) <= MAX_UNDECLARED_BYTES
   );
 };
+
+/** Zero when the response does not say it. */
+const declaredBytes = (response: Response): number =>
+  Number(response.headers()["content-length"] ?? 0) || 0;
 
 const contentType = (response: Response): string =>
   response.headers()["content-type"] ?? "";

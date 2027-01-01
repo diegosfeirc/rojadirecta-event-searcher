@@ -15,6 +15,7 @@ import {
   type FoundManifest,
 } from "./ManifestWatcher.ts";
 import {
+  MAX_MANIFEST_BYTES,
   parseManifest,
   type Manifest,
   type ManifestVariant,
@@ -25,7 +26,6 @@ import { readVideoHeight } from "./readVideoHeight.ts";
 
 /** One request that hangs must not use up the time of the others. */
 const REQUEST_TIMEOUT_MS = 5_000;
-const MAX_PLAYLIST_BYTES = 4 * 1024 * 1024;
 // Most segments say their height at once, but some only after more than 1 MB.
 const FIRST_BYTES = 256 * 1024;
 const MAX_SEGMENT_BYTES = 4 * 1024 * 1024;
@@ -408,7 +408,7 @@ export class StreamProbe {
 
   private fetchPlaylist(frame: Frame, url: string): Promise<FrameResponse> {
     return fetchInFrame(frame, url, {
-      maxBytes: MAX_PLAYLIST_BYTES,
+      maxBytes: MAX_MANIFEST_BYTES,
       timeoutMs: REQUEST_TIMEOUT_MS,
     });
   }

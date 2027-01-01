@@ -116,6 +116,29 @@ test("reads neither JSON, images, segments nor big files, even if they look like
   expect(found.map(({ url }) => url)).toEqual([PLAYLIST]);
 });
 
+test.for(["says its size", "does not say its size"])(
+  "does not read a playlist that is too big and %s",
+  async (size, { site, page }) => {
+    const big = "http://cdn.test/big.m3u8";
+    const body = LIVE + "\n".repeat(5 * 1024 * 1024);
+    site.serveHtml(EVENT, fetchAll(big, PLAYLIST));
+    if (size === "says its size") site.serve(big, { type: HLS_TYPE, body });
+    else {
+      site.serveWith(big, (_request, response) => {
+        response.writeHead(200, { "access-control-allow-origin": "*" });
+        response.write(body, () => response.end());
+      });
+    }
+    site.serve(PLAYLIST, { type: HLS_TYPE, body: LIVE });
+    const { found, whenFound } = watch(page);
+
+    await page.goto(EVENT);
+    await whenFound;
+
+    expect(found.map(({ url }) => url)).toEqual([PLAYLIST]);
+  },
+);
+
 test("is not blocked by a response that never ends", async ({ site, page }) => {
   const endless = "http://cdn.test/endless.m3u8";
   site.serveHtml(

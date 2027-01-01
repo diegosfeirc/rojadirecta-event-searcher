@@ -36,6 +36,9 @@ export interface Manifest {
   playlistUrls: string[];
 }
 
+/** What is bigger is not read: it would block the process for seconds. */
+export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+
 const AUDIO_CODEC = /^(?:mp4a|ac-3|ec-3|ac-4|opus|vorbis|flac)/i;
 
 /**
@@ -77,10 +80,12 @@ const parseHls = (text: string, url: string): Manifest => {
     };
   }
 
-  const trackUrls = Object.values(mediaGroups ?? {})
-    .flatMap((groups) => Object.values(groups))
-    .flatMap((tracks) => Object.values(tracks))
-    .flatMap(({ uri }) => resolveUrl(uri, url) ?? []);
+  const trackUrls = new Set(
+    Object.values(mediaGroups ?? {})
+      .flatMap((groups) => Object.values(groups))
+      .flatMap((tracks) => Object.values(tracks))
+      .flatMap(({ uri }) => resolveUrl(uri, url) ?? []),
+  );
   const entries = playlists.flatMap(({ uri, attributes }) => {
     const playlistUrl = resolveUrl(uri, url);
     return playlistUrl === undefined ? [] : [{ playlistUrl, attributes }];
@@ -90,7 +95,7 @@ const parseHls = (text: string, url: string): Manifest => {
     variants: entries
       .filter(
         ({ playlistUrl, attributes }) =>
-          !trackUrls.includes(playlistUrl) &&
+          !trackUrls.has(playlistUrl) &&
           (attributes.RESOLUTION !== undefined ||
             !hasOnlyAudio(attributes.CODECS)),
       )
