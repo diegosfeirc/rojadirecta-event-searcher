@@ -28,6 +28,7 @@ const coreLayers = [
     { dir: "ranking" },
     { dir: "streams" },
     { dir: "playback" },
+    { dir: "measurement" },
   ],
   [{ dir: "scraping" }],
   [{ dir: "chromium" }],
