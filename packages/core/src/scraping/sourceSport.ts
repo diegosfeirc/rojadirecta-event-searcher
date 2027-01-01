@@ -7,16 +7,16 @@ const SPORT_RULES: readonly [RegExp, Sport][] = [
   // Known sports that the model does not have. They are here so that they are
   // never taken for football, nor for the default sport of a site.
   [
-    /\b(?:australian football|afl|futsal|futbol sala|wwe|aew|wrestling|lucha libre|darts?|dardos|cycling|ciclismo|golf|snooker|billiards?|billar)\b/,
+    /\b(?:australian football|afl|futsal|futbol sala|wwe|aew|wrestling|lucha libre|darts?|dardos|padel|table tennis|tenis de mesa|(?:field|roller) hockey|hockey (?:hierba|patines)|cycling|ciclismo|golf|snooker|billiards?|billar)\b/,
     "other",
   ],
   [
     /\b(?:american football|futbol americano|college football|ncaa football|nfl|ncaaf)\b/,
     "american-football",
   ],
-  [/\b(?:ice hockey|hockey hielo|hockey|nhl|iihf)\b/, "ice-hockey"],
+  [/\b(?:ice hockey|hockey hielo|hockey|nhl|khl|iihf)\b/, "ice-hockey"],
   [
-    /\b(?:basketball|baloncesto|basquetbol|basquet|basket|w?nba|ncaa[bmw]|euroleague|euroliga)\b/,
+    /\b(?:basketball|baloncesto|basquetbol|basquet|basket|w?nba|ncaa[bmw]|euroleague|euroliga|acb|liga endesa)\b/,
     "basketball",
   ],
   [/\b(?:baseball|beisbol|mlb)\b/, "baseball"],
@@ -25,15 +25,16 @@ const SPORT_RULES: readonly [RegExp, Sport][] = [
   [/\b(?:tennis|tenis|atp|wta|davis cup|copa davis|united cup)\b/, "tennis"],
   [/\b(?:cricket|criquet)\b/, "cricket"],
   [/\b(?:handball|balonmano)\b/, "handball"],
-  [/\b(?:volleyball|voleibol)\b/, "volleyball"],
-  [/\b(?:rugby)\b/, "rugby"],
+  [/\b(?:volleyball|volley|voleibol)\b/, "volleyball"],
+  [/\b(?:rugby|six nations|seis naciones)\b/, "rugby"],
   [
-    /\b(?:motor ?sports?|automovilismo|formula ?1|f1|motogp|moto ?2|moto ?3|nascar)\b/,
+    /\b(?:motor ?sports?|automovilismo|formula ?[1-3]|f1|moto ?(?:gp|2|3)|nascar|indycar)\b/,
     "motorsport",
   ],
-  [/\bncaa\b/, "other"], // it says nothing without the name of the sport
 ];
 
+/** Alone it says no sport, and next to "football" it could be either of the two. */
+const NCAA = /\bncaa\b/;
 const FOOTBALL = /\b(?:football|futbol|soccer)\b/;
 
 /**
@@ -60,5 +61,6 @@ export const mapSport = (
     const sport = findSportOfLeague(text);
     if (sport) return sport;
   }
+  if (texts.some((text) => NCAA.test(text))) return "other";
   return texts.some((text) => FOOTBALL.test(text)) ? "football" : fallback;
 };

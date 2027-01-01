@@ -18,6 +18,11 @@ test.each<[string, Sport]>([
   ["Formula-1", "motorsport"],
   ["BOX", "boxing"],
   ["UFC", "mma"],
+  ["Formula 2", "motorsport"],
+  ["Moto GP", "motorsport"],
+  ["KHL", "ice-hockey"],
+  ["Liga Endesa", "basketball"],
+  ["Six Nations", "rugby"],
   ["Something new", "other"],
 ])("reads %j as %s", (label, sport) => {
   expect(mapSport([label])).toBe(sport);
@@ -30,6 +35,7 @@ test("knows the sport of a league that does not name it", () => {
 
 test("a specific word wins over the generic football of another label", () => {
   expect(mapSport(["Football", "NFL"])).toBe("american-football");
+  expect(mapSport(["NCAA", "NCAA Basketball"])).toBe("basketball");
 });
 
 test.each(["Championship", undefined])(
@@ -40,9 +46,15 @@ test.each(["Championship", undefined])(
   },
 );
 
-test.each(["WWE", "Darts", "Dardos", "Ciclismo", "NCAA"])(
-  "never takes %s for the sport of the site",
-  (label) => {
-    expect(mapSport([label], "football")).toBe("other");
-  },
-);
+test.each([
+  "WWE",
+  "Darts",
+  "Dardos",
+  "Ciclismo",
+  "NCAA",
+  "Pádel",
+  "Tenis de mesa",
+  "Hockey Patines",
+])("never takes %s for the sport of the site", (label) => {
+  expect(mapSport([label], "football")).toBe("other");
+});

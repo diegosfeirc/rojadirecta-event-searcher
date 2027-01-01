@@ -19,14 +19,14 @@ const matchSchema = z.object({
     match_id: z.string().trim().min(1).optional().catch(undefined),
     /** Like `USA NBA:  Atlanta Hawks vs Milwaukee Bucks`. */
     diary_description: z.string(),
-    home_team: z.string().trim(),
-    away_team: z.string().trim(),
+    home_team: z.string().trim().catch(""),
+    away_team: z.string().trim().catch(""),
     /** UTC, like `2026-12-31 19:00:00`: the site adds the `Z` itself. */
     watch_time: z.string().trim(),
     embeds: z.object({
       data: z.array(
         z.object({
-          idioma: z.string().optional(),
+          idioma: z.string().optional().catch(undefined),
           attributes: z.object({ embed_iframe: z.string() }),
         }),
       ),

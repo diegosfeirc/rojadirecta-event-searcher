@@ -42,7 +42,9 @@ export const parseTiroalpalo = (
     // placed reliably in a time range.
     const timeMatch = /\((\d{1,2}:\d{2})\)$/.exec(rawTitle);
     if (!timeMatch?.[1]) {
-      builder.ignore();
+      // With a time written in another way, the site changed.
+      if (/\d{1,2}[:.h]\d{2}/i.test(rawTitle)) builder.addUnreadable();
+      else builder.ignore();
       return;
     }
     const startsAt = readStart(timeMatch[1], now);

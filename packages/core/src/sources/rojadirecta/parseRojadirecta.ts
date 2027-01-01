@@ -27,24 +27,27 @@ const FLYEMBED_TIME_ZONE = "Asia/Karachi";
 
 const SCHEMA_EVENT_SELECTOR = '[itemtype="http://schema.org/SportsEvent"]';
 
+/** An empty or wrong optional field does not drop the match. */
+const optionalText = z.string().trim().optional().catch(undefined);
+
 const flyembedMatchSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
-  league: z.string().trim().optional(),
+  league: optionalText,
   teamOne: z.string().trim().min(1),
   teamTwo: z.string().trim().min(1),
-  date: z.string().trim().optional(),
-  time: z.string().trim().optional(),
-  iframeUrl: z.string().optional(),
-  iframe1: z.string().optional(),
+  date: optionalText,
+  time: optionalText,
+  iframeUrl: optionalText,
+  iframe1: optionalText,
   streams: z
     .array(
       z.object({
-        link: z.string().optional(),
-        url: z.string().optional(),
-        language: z.string().optional(),
+        link: optionalText,
+        url: optionalText,
+        language: optionalText,
       }),
     )
-    .optional(),
+    .catch([]),
 });
 
 /** The matches are checked one by one, so that an invalid one does not hide the others. */
@@ -108,7 +111,7 @@ const parseFlyembedJson = (json: unknown, baseUrl: string): ParsedSchedule => {
       links: [
         { url: match.iframeUrl },
         { url: match.iframe1 },
-        ...(match.streams ?? []).map(({ link, url, language }) => ({
+        ...match.streams.map(({ link, url, language }) => ({
           url: link ?? url,
           language,
         })),

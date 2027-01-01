@@ -73,6 +73,15 @@ test("takes the link from the script of the row, without running it", async () =
   expect(await streamsOf("Panthers vs Predators")).toEqual([]);
 });
 
+test("reads the sport from the class of a row without a league", async () => {
+  const [event] = await createProvider(
+    `<ul class="menu"><b>31 de Diciembre - Agenda Deportiva</b>
+      <li class="NBA"><a href="/a">Spurs vs Hornets <span class="hora">15:00</span></a></li></ul>`,
+  ).listEvents(WIDE_RANGE);
+
+  expect(event?.sport).toBe("basketball");
+});
+
 test("never gives a row the day of the block before when its header changes", async () => {
   const events = await createProvider(
     `<ul class="menu">

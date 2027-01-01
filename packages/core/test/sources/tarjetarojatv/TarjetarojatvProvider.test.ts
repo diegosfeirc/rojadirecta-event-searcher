@@ -105,6 +105,23 @@ test("takes the title of the description when the event has no teams", async () 
   ]);
 });
 
+test("keeps a match whose optional fields are empty", async () => {
+  const embed = { idioma: null, attributes: { embed_iframe: "/embed/1" } };
+  const provider = createProvider(
+    fileWith(
+      buildMatch({
+        home_team: null,
+        away_team: null,
+        embeds: { data: [embed] },
+      }),
+    ),
+  );
+  const [event] = await provider.listEvents(WIDE_RANGE);
+
+  expect(event?.title).toBe("Barcelona vs Real Madrid");
+  expect(event && (await provider.getStreams(event))).toHaveLength(1);
+});
+
 test("uses the other id when a match has no match_id", async () => {
   const events = await createProvider(
     fileWith(buildMatch({ match_id: "" })),

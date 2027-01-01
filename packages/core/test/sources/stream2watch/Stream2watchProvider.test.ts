@@ -156,6 +156,31 @@ test.each([
   );
 });
 
+test("leaves out a channel that is always on, even if it has a start", async () => {
+  const provider = createProvider(answerWith(buildItem({ always_live: 1 })));
+
+  expect(await provider.listEvents(WIDE_RANGE)).toEqual([]);
+});
+
+test("keeps an event whose optional fields are empty", async () => {
+  const event = await listOne({ tag: null, locale: null, substreams: null });
+
+  expect(event?.title).toBe("Liverpool vs. Arsenal");
+  expect(event?.league).toBeUndefined();
+});
+
+test("a feed without a language has the one of its event", async () => {
+  const provider = createProvider(
+    answerWith(
+      buildItem({ locale: "es", substreams: [{ iframe: "https://b.test/" }] }),
+    ),
+  );
+  const [event] = await provider.listEvents(WIDE_RANGE);
+
+  const streams = event ? await provider.getStreams(event) : [];
+  expect(streams.map(({ language }) => language)).toEqual(["es", "es"]);
+});
+
 test("leaves out a category that is always on, even if its items do not say it", async () => {
   const provider = createProvider(
     JSON.stringify({

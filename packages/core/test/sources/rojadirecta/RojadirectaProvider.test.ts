@@ -83,6 +83,31 @@ test.each(["Premier League", "LaLiga", "Championship"])(
   },
 );
 
+test("gives every link of a match, even if the feed leaves some fields empty", async () => {
+  const provider = createFeedProvider(
+    feedWith(
+      buildMatch({
+        league: null,
+        iframeUrl: "https://a.test/",
+        iframe1: "https://b.test/",
+        streams: [
+          { link: null, url: "https://c.test/", language: null },
+          { link: "https://d.test/", url: "https://e.test/", language: "es" },
+        ],
+      }),
+    ),
+  );
+  const [event] = await provider.listEvents(WIDE_RANGE);
+
+  const streams = event ? await provider.getStreams(event) : [];
+  expect(streams.map(({ url, language }) => [url, language])).toEqual([
+    ["https://a.test/", undefined],
+    ["https://b.test/", undefined],
+    ["https://c.test/", undefined],
+    ["https://d.test/", "es"],
+  ]);
+});
+
 test("skips an invalid match of the feed and keeps the others", async () => {
   const events = await createFeedProvider(
     feedWith(buildMatch({ teamTwo: "" }), buildMatch({ id: "2" })),

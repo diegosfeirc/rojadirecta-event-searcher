@@ -9,9 +9,12 @@ import { splitTeams } from "../../scraping/sourceTitles.ts";
 
 export const STREAM2WATCH_SOURCE_ID = "stream2watch";
 
+/** An empty or wrong optional field does not drop the event. */
+const optionalText = z.string().trim().optional().catch(undefined);
+
 const ppvSubstreamSchema = z.object({
-  iframe: z.string().optional(),
-  locale: z.string().optional(),
+  iframe: optionalText,
+  locale: optionalText,
 });
 
 const ppvFlagSchema = z.union([z.boolean(), z.number()]);
@@ -19,13 +22,13 @@ const ppvFlagSchema = z.union([z.boolean(), z.number()]);
 const ppvStreamItemSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
   name: z.string().trim().min(1),
-  tag: z.string().trim().default(""),
+  tag: z.string().trim().catch(""),
   starts_at: z.number(),
   always_live: ppvFlagSchema.optional(),
-  locale: z.string().optional(),
+  locale: optionalText,
   category_name: z.string().trim(),
-  iframe: z.string().optional(),
-  substreams: z.array(ppvSubstreamSchema).default([]),
+  iframe: optionalText,
+  substreams: z.array(ppvSubstreamSchema).catch([]),
 });
 
 type PpvStreamItem = z.infer<typeof ppvStreamItemSchema>;

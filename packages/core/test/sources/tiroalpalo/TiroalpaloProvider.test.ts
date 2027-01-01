@@ -61,6 +61,11 @@ test.each([
     starts: ["2027-01-01T09:00:00.000Z"],
   },
   {
+    clock: "14:00, eleven hours after the first match",
+    now: "2027-01-01T13:00:00Z",
+    starts: ["2027-01-01T09:00:00.000Z"],
+  },
+  {
     clock: "7:00, with the first match still on",
     now: "2027-01-01T06:00:00Z",
     starts: ["2027-01-01T02:00:00.000Z", "2027-01-01T09:00:00.000Z"],
@@ -100,6 +105,7 @@ test.each([
     "another layout in its rows",
     '<li class="list-group-item">A - B 20:00</li>',
   ],
+  ["times written in another way", listWith("A - B 20.00h")],
   ["times that do not exist", listWith("A - B (25:00)")],
 ])("rejects a page with %s", async (_problem, page) => {
   await expect(
