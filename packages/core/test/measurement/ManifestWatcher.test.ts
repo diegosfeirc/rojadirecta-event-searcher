@@ -177,6 +177,7 @@ test("reports a manifest that does not exist, but not one that is forbidden", as
 
   expect(missing).toEqual([{ url: PLAYLIST, frameUrl: EVENT }]);
   expect([...watcher.requestedUrls]).toEqual([forbidden, PLAYLIST]);
+  expect(watcher.sawOnlyMissing).toBe(false);
 });
 
 test("finds nothing more once it stops", async ({ site, page }) => {

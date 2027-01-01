@@ -37,6 +37,8 @@ export class ManifestWatcher {
   private readonly page: Page;
   private readonly listener: ManifestListener;
   private readonly requested = new Set<string>();
+  private sawMissing = false;
+  private sawAnother = false;
   private stopped = false;
 
   private readonly onRequest = (request: Request) => {
@@ -57,6 +59,14 @@ export class ManifestWatcher {
     return this.requested;
   }
 
+  /**
+   * Whether a manifest answered 404 or 410 and none answered anything else,
+   * not even the same one when it was asked for again.
+   */
+  get sawOnlyMissing(): boolean {
+    return this.sawMissing && !this.sawAnother;
+  }
+
   start(): void {
     this.page.on("request", this.onRequest);
     this.page.on("response", this.onResponse);
@@ -73,16 +83,21 @@ export class ManifestWatcher {
     const url = firstUrl(request);
     const frame = response.frame();
     const isDeclared = declaresManifest(response);
-    if (isDeclared && isMissing(response.status())) {
+    const status = response.status();
+    if (status >= 300 && status < 400) return; // the answer comes after it
+    if (isDeclared && isMissing(status)) {
+      this.sawMissing = true;
       this.requested.add(url);
       this.listener.onMissing(url, frame);
       return;
     }
+    if (isDeclared) this.sawAnother = true;
     if (!response.ok() || !(isDeclared || mayBeManifest(response))) return;
 
     const text = (await response.body()).toString("utf8");
     const manifest = parseManifest(text, response.url());
     if (!manifest || this.stopped) return;
+    this.sawAnother = true;
     this.requested.add(url);
     this.listener.onFound({ url, manifest, frame });
   }
