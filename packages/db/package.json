@@ -12,6 +12,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "check-migrations": "node src/cli/checkMigrations.ts",
     "generate": "drizzle-kit generate",
     "migrate": "node --env-file-if-exists=../../.env src/cli/migrate.ts",
     "start": "node src/cli/start.ts",
