@@ -24,6 +24,9 @@ import {
 } from "./parseManifest.ts";
 import { readVideoHeight } from "./readVideoHeight.ts";
 
+// A server can fail once, and the player asks for its live playlist all the time.
+// The limit matters: the requests of the probe itself are also seen as new ones.
+const MAX_ATTEMPTS = 3;
 /** One request that hangs must not use up the time of the others. */
 const REQUEST_TIMEOUT_MS = 5_000;
 // Most segments say their height at once, but some only after more than 1 MB.
@@ -95,7 +98,9 @@ export class StreamProbe {
   private readonly finished = Promise.withResolvers<Verdict>();
   /** Playlists that a known master lists: the master is measured, not them. */
   private readonly listed = new Set<string>();
-  private readonly tried = new Set<string>();
+  /** How many times each manifest was tried. */
+  private readonly attempts = new Map<string, number>();
+  private readonly trying = new Set<string>();
   private readonly repeated = new Set<string>();
   private readonly missing = new Set<string>();
   /** Set once a segment arrives, before its height is known. */
@@ -270,7 +275,14 @@ export class StreamProbe {
   /** Measures a manifest that the player asked for. Never rejects. */
   private async examine({ url, manifest, frame }: FoundManifest) {
     manifest.playlistUrls.forEach((listed) => this.listed.add(listed));
-    if (this.tried.has(url) || this.listed.has(url)) return;
+    const attempts = this.attempts.get(url) ?? 0;
+    if (
+      this.trying.has(url) ||
+      attempts >= MAX_ATTEMPTS ||
+      this.listed.has(url)
+    ) {
+      return;
+    }
     if (manifest.variants.length === 0) return;
     // Video ads are playlists too, but they end: the live one comes after them.
     if (manifest.variants.every(({ playlist }) => playlist?.ended)) {
@@ -279,7 +291,8 @@ export class StreamProbe {
     }
     // A playlist without segments may have them the next time it is asked for.
     if (isEmpty(manifest)) return;
-    this.tried.add(url);
+    this.attempts.set(url, attempts + 1);
+    this.trying.add(url);
 
     for (const variant of fromBestToWorst(manifest.variants)) {
       try {
@@ -292,6 +305,7 @@ export class StreamProbe {
         this.lastFailure = describeFailure(error);
       }
     }
+    this.trying.delete(url);
   }
 
   private async finishLive(

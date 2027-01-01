@@ -559,6 +559,45 @@ test("does not know when a playlist is missing but a video arrives, in any frame
   });
 });
 
+/** A player that asks for its playlist again and again. */
+const serveRefreshingPlayer = (site: LocalSite) => {
+  site.serveHtml(
+    EVENT,
+    htmlPage("", `setInterval(() => fetch("${PLAYLIST}"), 100);`),
+  );
+  serveText(site, PLAYLIST, hlsPlaylist(["1.ts"]));
+};
+
+test("tries a playlist again when its segment fails once", async ({ site }) => {
+  serveRefreshingPlayer(site);
+  let requests = 0;
+  site.serveWith(`${CDN}1.ts`, (_request, response) => {
+    requests += 1;
+    response
+      .writeHead(requests === 1 ? 503 : 200, {
+        "access-control-allow-origin": "*",
+      })
+      .end(SEGMENT_720P);
+  });
+
+  expect(await probe(site)).toMatchObject({ status: "live", quality: 720 });
+  expect(requests).toBe(2);
+});
+
+test("tries a playlist three times at most", async ({ site }) => {
+  serveRefreshingPlayer(site);
+  site.serve(`${CDN}1.ts`, { status: 503 });
+
+  expect(
+    await probeUntil(
+      site,
+      ...Array<string>(10).fill(PLAYLIST),
+      ...Array<string>(3).fill(`${CDN}1.ts`),
+    ),
+  ).toMatchObject({ status: "unknown", reason: "a segment answered 503" });
+  expect(requestsOf(site, `${CDN}1.ts`)).toHaveLength(3);
+});
+
 test.for([403, 503])(
   "does not know when the page answers %i, and ends at once",
   async (status, { site }) => {
