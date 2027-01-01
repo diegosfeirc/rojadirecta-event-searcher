@@ -1,6 +1,5 @@
-import { Parser } from "m3u8-parser";
 import { parseDash } from "./parseDash.ts";
-import { resolveUrl } from "./resolveUrl.ts";
+import { parseHls } from "./parseHls.ts";
 
 export interface Segment {
   url: string;
@@ -12,7 +11,7 @@ export interface Segment {
 export interface MediaPlaylist {
   /** Whether no more segments will come: an ad or a recording, not a live stream. */
   ended: boolean;
-  /** From the oldest to the newest. An MPD only gives the last ones. */
+  /** The last ones, from the oldest to the newest. */
   segments: Segment[];
 }
 
@@ -39,8 +38,6 @@ export interface Manifest {
 /** What is bigger is not read: it would block the process for seconds. */
 export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 
-const AUDIO_CODEC = /^(?:mp4a|ac-3|ec-3|ac-4|opus|vorbis|flac)/i;
-
 /**
  * Reads an HLS or DASH manifest. It is recognized by its text, because some
  * sites serve it as `text/plain` or without an extension.
@@ -60,57 +57,6 @@ export const parseManifest = (
   return undefined;
 };
 
-const parseHls = (text: string, url: string): Manifest => {
-  const parser = new Parser();
-  parser.push(text);
-  parser.end();
-  const { playlists, segments, mediaGroups, endList } = parser.manifest;
-
-  if (!playlists?.length) {
-    const playlist: MediaPlaylist = {
-      ended: endList === true,
-      segments: segments.flatMap(({ uri, byterange }) =>
-        toSegment(resolveUrl(uri, url), byterange),
-      ),
-    };
-    return {
-      kind: "media",
-      variants: [{ playlistUrl: url, playlist }],
-      playlistUrls: [],
-    };
-  }
-
-  const trackUrls = new Set(
-    Object.values(mediaGroups ?? {})
-      .flatMap((groups) => Object.values(groups))
-      .flatMap((tracks) => Object.values(tracks))
-      .flatMap(({ uri }) => resolveUrl(uri, url) ?? []),
-  );
-  const entries = playlists.flatMap(({ uri, attributes }) => {
-    const playlistUrl = resolveUrl(uri, url);
-    return playlistUrl === undefined ? [] : [{ playlistUrl, attributes }];
-  });
-  return {
-    kind: "master",
-    variants: entries
-      .filter(
-        ({ playlistUrl, attributes }) =>
-          !trackUrls.has(playlistUrl) &&
-          (attributes.RESOLUTION !== undefined ||
-            !hasOnlyAudio(attributes.CODECS)),
-      )
-      .map(({ playlistUrl, attributes }) => ({
-        playlistUrl,
-        height: positive(attributes.RESOLUTION?.height),
-        bandwidth: positive(attributes.BANDWIDTH),
-      })),
-    playlistUrls: [
-      ...entries.map(({ playlistUrl }) => playlistUrl),
-      ...trackUrls,
-    ],
-  };
-};
-
 const readDash = (text: string, url: string): Manifest | undefined => {
   const variants = parseDash(text, url)?.map((variant) => ({
     ...variant,
@@ -118,22 +64,6 @@ const readDash = (text: string, url: string): Manifest | undefined => {
     bandwidth: positive(variant.bandwidth),
   }));
   return variants && { kind: "master", variants, playlistUrls: [] };
-};
-
-const hasOnlyAudio = (codecs: string | undefined): boolean =>
-  codecs?.split(",").every((codec) => AUDIO_CODEC.test(codec.trim())) ?? false;
-
-/** A list, so that a segment without a valid URL is left out. */
-const toSegment = (
-  url: string | undefined,
-  range: Segment["range"],
-): Segment[] => {
-  if (url === undefined) return [];
-  return [
-    range
-      ? { url, range: { offset: range.offset, length: range.length } }
-      : { url },
-  ];
 };
 
 /** The parsers give NaN or 0 for what a manifest leaves out or writes wrong. */
