@@ -1,8 +1,21 @@
 import { sql } from "drizzle-orm";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { connect, createServer, type AddressInfo, type Socket } from "node:net";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { Client } from "pg";
-import { expect } from "vitest";
+import { afterEach, expect, vi } from "vitest";
+import { ConnectionTurns } from "../../src/local/ConnectionTurns.ts";
+import { LocalServer } from "../../src/local/LocalServer.ts";
 import { openDatabase } from "../../src/openDatabase.ts";
 import { test } from "../support/socketDatabase.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 test("runs queries with parameters and transactions of many connections at once", async ({
   url,
@@ -54,23 +67,122 @@ test("goes on after a query fails", async ({ url }) => {
   }
 });
 
-test("undoes the transaction of a connection that closes, and serves the others", async ({
+test("undoes the transaction of a connection that closes, and serves the ones that wait", async ({
   url,
 }) => {
-  const { db, close } = openDatabase(url, { maxConnections: 1 });
+  const messages = vi.spyOn(ConnectionTurns.prototype, "enqueue");
   const lost = new Client({ connectionString: url });
-  lost.on("error", () => undefined);
+  const other = new Client({ connectionString: url });
+  await lost.connect();
+  await other.connect();
   try {
-    await db.execute(sql`CREATE TABLE notes (id int)`);
-    await lost.connect();
+    await lost.query("CREATE TABLE notes (id int)");
     await lost.query("BEGIN");
     await lost.query("INSERT INTO notes VALUES ($1)", [1]);
 
-    const count = db.execute(sql`SELECT count(*)::int AS total FROM notes`);
+    const before = messages.mock.calls.length;
+    const count = other.query("SELECT count(*)::int AS total FROM notes");
+    // The server has it, and it waits for the transaction to end.
+    await expect
+      .poll(() => messages.mock.calls.length, { timeout: 20_000 })
+      .toBe(before + 1);
     await lost.end();
 
     expect((await count).rows).toEqual([{ total: 0 }]);
   } finally {
-    await close();
+    await other.end();
+  }
+});
+
+test("finishes undoing a transaction before it closes the data", async () => {
+  const client = await PGlite.create();
+  vi.spyOn(PGlite, "create").mockResolvedValueOnce(client);
+  const server = await LocalServer.start({ port: 0 });
+  const lost = new Client({ connectionString: server.url });
+  await lost.connect();
+  await lost.query("BEGIN");
+
+  const steps: string[] = [];
+  const undoing = Promise.withResolvers<undefined>();
+  const exec = client.exec.bind(client);
+  vi.spyOn(client, "exec").mockImplementation(async (...args) => {
+    undoing.resolve(undefined);
+    // Slow enough for a close that does not wait to go first.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const results = await exec(...args);
+    steps.push("undone");
+    return results;
+  });
+  const close = client.close.bind(client);
+  vi.spyOn(client, "close").mockImplementation(() => {
+    steps.push("closed");
+    return close();
+  });
+
+  await lost.end();
+  await undoing.promise;
+  await server.stop();
+
+  expect(steps).toEqual(["undone", "closed"]);
+});
+
+test("does not touch the folder when the port is taken", async ({ url }) => {
+  const parent = await mkdtemp(join(tmpdir(), "local-server-"));
+  const folder = join(parent, "data");
+  try {
+    await expect(
+      LocalServer.start({ folder, port: Number(new URL(url).port) }),
+    ).rejects.toThrow("EADDRINUSE");
+
+    expect(existsSync(folder)).toBe(false);
+  } finally {
+    await rm(parent, { recursive: true });
+  }
+});
+
+/** A port that nobody uses, to know it before the server starts. */
+const findFreePort = async () => {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  await once(probe, "close");
+  return port;
+};
+
+test("serves a connection that arrives before the data is ready", async () => {
+  const create = PGlite.create.bind(PGlite);
+  const opening = Promise.withResolvers<undefined>();
+  const connected = Promise.withResolvers<undefined>();
+  vi.spyOn(PGlite, "create").mockImplementationOnce(async () => {
+    opening.resolve(undefined);
+    await connected.promise;
+    return create();
+  });
+  const port = await findFreePort();
+  const starting = LocalServer.start({ port });
+  await opening.promise;
+
+  const left = connect(port, "127.0.0.1");
+  await once(left, "connect");
+  left.destroy();
+  const early = new Client({
+    connectionString: `postgresql://postgres:postgres@127.0.0.1:${String(port)}/postgres`,
+  });
+  // The socket of the client opens now, and its first messages wait.
+  const connection = early.connect();
+  await once(
+    (early as unknown as { connection: { stream: Socket } }).connection.stream,
+    "connect",
+  );
+  connected.resolve(undefined);
+
+  const server = await starting;
+  try {
+    await connection;
+    expect((await early.query("SELECT 1 AS one")).rows).toEqual([{ one: 1 }]);
+    await early.end();
+  } finally {
+    await server.stop();
   }
 });

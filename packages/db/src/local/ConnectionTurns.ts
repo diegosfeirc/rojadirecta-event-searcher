@@ -35,6 +35,8 @@ export class ConnectionTurns implements Pick<SocketQueue, keyof SocketQueue> {
   private owner: number | undefined;
   /** Ends when no message can run. Absent when none is running. */
   private running: Promise<void> | undefined;
+  /** What is being undone, by connection. */
+  private readonly cleanups = new Map<number, Promise<void>>();
 
   constructor(client: PGlite) {
     this.client = client;
@@ -63,8 +65,25 @@ export class ConnectionTurns implements Pick<SocketQueue, keyof SocketQueue> {
     for (const { reject } of dropped) reject(new Error("Connection closed."));
   }
 
-  /** Undoes what a closed connection left halfway, and passes the turn. */
-  async clearTransactionIfNeeded(connection: number): Promise<void> {
+  /**
+   * Undoes what a closed connection left halfway, and passes the turn. A socket
+   * that fails and then closes asks for it twice: both share one cleanup, or
+   * the late one could undo the transaction of the next connection.
+   */
+  clearTransactionIfNeeded(connection: number): Promise<void> {
+    const cleanup =
+      this.cleanups.get(connection) ??
+      this.undo(connection).finally(() => this.cleanups.delete(connection));
+    this.cleanups.set(connection, cleanup);
+    return cleanup;
+  }
+
+  /** Ends when no closed connection has anything left to undo. */
+  async cleaned(): Promise<void> {
+    await Promise.allSettled(this.cleanups.values());
+  }
+
+  private async undo(connection: number): Promise<void> {
     // Its last message may be running, and end its turn on its own. If it does
     // not, nobody else can run until the owner changes below.
     await this.running;
@@ -72,7 +91,10 @@ export class ConnectionTurns implements Pick<SocketQueue, keyof SocketQueue> {
     await this.client.runExclusive(() =>
       this.client.execProtocolRaw(SYNC, { syncToFs: false }),
     );
+    // Checked after each step: it must never undo the work of another one.
+    if (this.owner !== connection) return;
     if (this.client.isInTransaction()) await this.client.exec("ROLLBACK");
+    if (this.owner !== connection) return;
     this.owner = undefined;
     this.runWaiting();
   }
