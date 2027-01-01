@@ -4,7 +4,7 @@ import {
   StreamProbe,
   type ProbeOptions,
 } from "../../src/measurement/StreamProbe.ts";
-import { GATED_LIMIT_MS } from "../support/limits.ts";
+import { GATED_LIMIT_MS, REACTS_WITHIN_MS } from "../support/limits.ts";
 import { openLocalSite, type LocalSite } from "../support/localSite.ts";
 import { test } from "../support/localSiteTest.ts";
 import { hlsMaster, hlsPlaylist, mpd } from "../support/manifests.ts";
@@ -21,10 +21,10 @@ const CDN = "http://cdn.test/";
 const PLAYLIST = `${CDN}live.m3u8`;
 const MASTER = `${CDN}master.m3u8`;
 const KB = 1024;
-/** For streams that end as unknown however little happens in this time. */
-const SHORT_LIMIT_MS = 2_000;
-/** For verdicts that need evidence and only the end of the time gives. Generous. */
-const EVIDENCE_LIMIT_MS = 8_000;
+/** No other timer has this duration, so that a test can find it and fire it. */
+const FIRED_LIMIT_MS = 20_123;
+/** From the last request until the probe has surely read its answer. */
+const SETTLE_MS = 2_000;
 
 const USER_AGENT = "Mozilla/5.0 Chrome/1.0";
 
@@ -67,6 +67,36 @@ const probe = async (
     await opened.close();
     expect(site.browser.contexts()).toHaveLength(0);
   }
+};
+
+/** Spies on the limit of the measurement, and ends its time when it is called. */
+const controlTime = () => {
+  const spy = vi.spyOn(globalThis, "setTimeout");
+  onTestFinished(() => spy.mockRestore());
+  return () =>
+    spy.mock.calls.find(([, delay]) => delay === FIRED_LIMIT_MS)?.[0]();
+};
+
+/**
+ * Measures the page and ends its time once these requests have arrived, as
+ * many times as they are listed. It fails when they never do.
+ */
+const probeUntil = async (site: LocalSite, ...urls: string[]) => {
+  const runOut = controlTime();
+  const measuring = probe(site, { timeoutMs: FIRED_LIMIT_MS });
+  await vi.waitFor(
+    () =>
+      urls.forEach((url) =>
+        // Chromium repeats a request whose connection was cut, so there may be more.
+        expect(requestsOf(site, url).length, url).toBeGreaterThanOrEqual(
+          urls.filter((other) => other === url).length,
+        ),
+      ),
+    { timeout: REACTS_WITHIN_MS, interval: 20 },
+  );
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+  runOut();
+  return measuring;
 };
 
 const requestsOf = (site: LocalSite, url: string) =>
@@ -152,16 +182,13 @@ test("is live when the time runs out while it reads the height", async ({
 }) => {
   servePlayer(site, PLAYLIST);
   serveText(site, PLAYLIST, hlsPlaylist(["1.ts"]));
-  // No other timer has this duration. The test decides when it ends.
-  const timeoutMs = 20_123;
-  const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
-  onTestFinished(() => setTimeoutSpy.mockRestore());
+  const runOut = controlTime();
   let requests = 0;
   site.serveWith(`${CDN}1.ts`, (_request, response) => {
     requests += 1;
     // The second request, for more bytes, never gets an answer.
     if (requests > 1) {
-      setTimeoutSpy.mock.calls.find(([, delay]) => delay === timeoutMs)?.[0]();
+      runOut();
       return;
     }
     response
@@ -169,7 +196,7 @@ test("is live when the time runs out while it reads the height", async ({
       .end(delayVideo(SEGMENT_720P, 300 * KB));
   });
 
-  const measurement = await probe(site, { timeoutMs });
+  const measurement = await probe(site, { timeoutMs: FIRED_LIMIT_MS });
 
   expect(measurement.status).toBe("live");
   expect(requests).toBe(2);
@@ -277,7 +304,7 @@ test("never measures a track with only audio", async ({ site }) => {
   );
   serveText(site, `${CDN}audio.m3u8`, hlsPlaylist(["audio.ts"]));
 
-  expect(await probe(site, { timeoutMs: SHORT_LIMIT_MS })).toMatchObject({
+  expect(await probeUntil(site, `${CDN}audio.m3u8`)).toMatchObject({
     status: "unknown",
   });
   expect(requestsOf(site, `${CDN}audio.ts`)).toEqual([]);
@@ -321,7 +348,7 @@ test("skips an ad with a master too", async ({ site }) => {
   serveText(site, MASTER, hlsMaster([{ uri: "ad.m3u8", height: 720 }]));
   serveText(site, `${CDN}ad.m3u8`, hlsPlaylist(["ad.ts"], { ended: true }));
 
-  expect(await probe(site, { timeoutMs: EVIDENCE_LIMIT_MS })).toMatchObject({
+  expect(await probeUntil(site, `${CDN}ad.m3u8`)).toMatchObject({
     status: "unknown",
     reason: "the playlist has ended",
   });
@@ -351,7 +378,7 @@ test("does not know when the new segment is missing as well", async ({
   serveText(site, PLAYLIST, hlsPlaylist(["1.ts"]));
   site.serve(`${CDN}1.ts`, { status: 404 });
 
-  expect(await probe(site, { timeoutMs: EVIDENCE_LIMIT_MS })).toMatchObject({
+  expect(await probeUntil(site, `${CDN}1.ts`, `${CDN}1.ts`)).toMatchObject({
     status: "unknown",
     reason: "a segment answered 404",
   });
@@ -377,10 +404,11 @@ test("is gone when every playlist is missing, also when asked for again", async 
   site.serve(PLAYLIST, { status: 404 });
   site.serve(other, { status: 410 });
 
-  expect(await probe(site, { timeoutMs: EVIDENCE_LIMIT_MS })).toMatchObject({
+  expect(
+    await probeUntil(site, PLAYLIST, PLAYLIST, other, other),
+  ).toMatchObject({
     status: "gone",
   });
-  expect(requestsOf(site, PLAYLIST)).toHaveLength(2);
 });
 
 test("is live when a missing playlist works the second time", async ({
@@ -412,7 +440,7 @@ test.for([
     site.serve(PLAYLIST, { status: 404 });
     site.serve(other, answer);
 
-    expect(await probe(site, { timeoutMs: SHORT_LIMIT_MS })).toMatchObject({
+    expect(await probeUntil(site, PLAYLIST, PLAYLIST, other)).toMatchObject({
       status: "unknown",
     });
   },
@@ -426,7 +454,7 @@ test("does not know when a playlist is missing but another one never answers", a
   site.serve(PLAYLIST, { status: 404 });
   site.serveWith(other, () => undefined);
 
-  expect(await probe(site, { timeoutMs: SHORT_LIMIT_MS })).toMatchObject({
+  expect(await probeUntil(site, PLAYLIST, PLAYLIST, other)).toMatchObject({
     status: "unknown",
   });
 });
@@ -444,7 +472,7 @@ test("does not know when the missing playlist cannot be asked for again", async 
     }
   });
 
-  expect(await probe(site, { timeoutMs: SHORT_LIMIT_MS })).toMatchObject({
+  expect(await probeUntil(site, PLAYLIST, PLAYLIST)).toMatchObject({
     status: "unknown",
   });
 });
