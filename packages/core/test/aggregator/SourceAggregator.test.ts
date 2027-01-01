@@ -383,6 +383,10 @@ describe("validation", () => {
     const valid = eventOf("site-a");
     const { events, run } = await listFrom([
       { ...valid, title: "" },
+      { ...valid, title: "Albany\0" },
+      eventOf("site-a", {
+        sources: [{ sourceId: "site-a", externalId: "x".repeat(601) }],
+      }),
       valid,
       null,
       eventOf("site-b"),
@@ -395,7 +399,7 @@ describe("validation", () => {
     ]);
 
     expect(events).toEqual([valid]);
-    expect(run).toMatchObject({ status: "ok", accepted: 1, discarded: 4 });
+    expect(run).toMatchObject({ status: "ok", accepted: 1, discarded: 6 });
   });
 
   test("gives the parsed values, without unknown fields", async () => {

@@ -96,10 +96,33 @@ test.each([
       sources: [{ sourceId: "site-a", externalId: " " }],
     },
   ],
+  [
+    "an external id of more than 600 characters",
+    {
+      sources: [{ sourceId: "site-a", externalId: "x".repeat(601) }],
+    },
+  ],
+  [
+    "an external id with a NUL character",
+    {
+      sources: [{ sourceId: "site-a", externalId: "4\0z" }],
+    },
+  ],
+  ["a title with a NUL character", { title: "Albany\0" }],
+  ["a team with a NUL character", { teams: ["Albany\0", "Syracuse"] }],
+  ["a league with a NUL character", { league: "Friend\0ly" }],
 ])("rejects %s", (_name, overrides) => {
   const result = sportsEventSchema.safeParse({ ...buildEvent(), ...overrides });
 
   expect(result.success).toBe(false);
+});
+
+test("accepts an external id of 600 characters", () => {
+  const event = buildEvent({
+    sources: [{ sourceId: "site-a", externalId: "x".repeat(600) }],
+  });
+
+  expect(sportsEventSchema.safeParse(event).success).toBe(true);
 });
 
 test("createEventId tells apart two sources with the same external id", () => {

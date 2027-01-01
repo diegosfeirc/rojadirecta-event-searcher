@@ -44,7 +44,7 @@ export {
   scoringPreferencesSchema,
   type ScoringPreferences,
 } from "./ranking/scoringPreferences.ts";
-export { SourceTimeoutError } from "./errors.ts";
+export { ConfigError, describeFailure, SourceTimeoutError } from "./errors.ts";
 export { normalizeLeague, type LeagueName } from "./names/normalizeLeague.ts";
 export { searchEvents, type SearchOptions } from "./search/searchEvents.ts";
 export {
